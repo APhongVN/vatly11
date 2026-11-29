@@ -35,6 +35,7 @@ import ScoreHeatmap from "@/components/teacher/ScoreHeatmap";
 import TeacherQuestionsTab from "@/components/teacher/TeacherQuestionsTab";
 import TeacherGradingTab from "@/components/teacher/TeacherGradingTab";
 import TeacherAccountTab from "@/components/teacher/TeacherAccountTab";
+import TeacherAccountsManager from "@/components/teacher/TeacherAccountsManager";
 import TeacherTrashTab from "@/components/teacher/TeacherTrashTab";
 import TeacherQuizzesTab from "@/components/teacher/TeacherQuizzesTab";
 import QuestionCard from "@/components/TeacherQuestionCard";
@@ -3331,7 +3332,11 @@ clearRubricFileAndSave={() => void clearRubricFileAndSave()}
 
         {/* ĐỔI MẬT KHẨU TÀI KHOẢN GIÁO VIÊN */}
         {activeTab === 'account' && (
-          <TeacherAccountTab previewMode={previewMode} />
+          <div className="w-full space-y-6 animate-in fade-in">
+            <TeacherAccountTab previewMode={previewMode} />
+            {/* Quản lý tài khoản giáo viên khác (cấp mới / đặt lại mật khẩu) */}
+            <TeacherAccountsManager previewMode={previewMode} />
+          </div>
         )}
 
         {/* MODAL SỬA BÀI TRẮC NGHIỆM — đặt cấp cao nhất để hiển thị ở mọi tab */}
