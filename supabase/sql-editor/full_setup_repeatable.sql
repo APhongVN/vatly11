@@ -230,48 +230,64 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
 GRANT SELECT ON public.courses, public.chapters TO anon;
 
 DROP POLICY IF EXISTS "profiles_read_self_or_teacher" ON public.profiles;
+DROP POLICY IF EXISTS "profiles_read_self_or_teacher" ON public.profiles;
 CREATE POLICY "profiles_read_self_or_teacher" ON public.profiles FOR SELECT TO authenticated
   USING (id = auth.uid() OR public.is_teacher());
+DROP POLICY IF EXISTS "profiles_teacher_update" ON public.profiles;
 DROP POLICY IF EXISTS "profiles_teacher_update" ON public.profiles;
 CREATE POLICY "profiles_teacher_update" ON public.profiles FOR UPDATE TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
 
 DROP POLICY IF EXISTS "courses_read_authenticated" ON public.courses;
+DROP POLICY IF EXISTS "courses_read_authenticated" ON public.courses;
 CREATE POLICY "courses_read_authenticated" ON public.courses FOR SELECT TO authenticated USING (true);
 DROP POLICY IF EXISTS "courses_read_public" ON public.courses;
+DROP POLICY IF EXISTS "courses_read_public" ON public.courses;
 CREATE POLICY "courses_read_public" ON public.courses FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "courses_teacher_manage" ON public.courses;
 DROP POLICY IF EXISTS "courses_teacher_manage" ON public.courses;
 CREATE POLICY "courses_teacher_manage" ON public.courses FOR ALL TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
 DROP POLICY IF EXISTS "chapters_read_authenticated" ON public.chapters;
+DROP POLICY IF EXISTS "chapters_read_authenticated" ON public.chapters;
 CREATE POLICY "chapters_read_authenticated" ON public.chapters FOR SELECT TO authenticated USING (true);
 DROP POLICY IF EXISTS "chapters_read_public" ON public.chapters;
+DROP POLICY IF EXISTS "chapters_read_public" ON public.chapters;
 CREATE POLICY "chapters_read_public" ON public.chapters FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "chapters_teacher_manage" ON public.chapters;
 DROP POLICY IF EXISTS "chapters_teacher_manage" ON public.chapters;
 CREATE POLICY "chapters_teacher_manage" ON public.chapters FOR ALL TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
 DROP POLICY IF EXISTS "activities_read_authenticated" ON public.activities;
+DROP POLICY IF EXISTS "activities_read_authenticated" ON public.activities;
 CREATE POLICY "activities_read_authenticated" ON public.activities FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS "activities_teacher_manage" ON public.activities;
 DROP POLICY IF EXISTS "activities_teacher_manage" ON public.activities;
 CREATE POLICY "activities_teacher_manage" ON public.activities FOR ALL TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
+DROP POLICY IF EXISTS "activity_guides_teacher_manage" ON public.activity_grading_guides;
 DROP POLICY IF EXISTS "activity_guides_teacher_manage" ON public.activity_grading_guides;
 CREATE POLICY "activity_guides_teacher_manage" ON public.activity_grading_guides FOR ALL TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
 
 DROP POLICY IF EXISTS "students_teacher_manage" ON public.students;
+DROP POLICY IF EXISTS "students_teacher_manage" ON public.students;
 CREATE POLICY "students_teacher_manage" ON public.students FOR ALL TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
+DROP POLICY IF EXISTS "students_read_self" ON public.students;
 DROP POLICY IF EXISTS "students_read_self" ON public.students;
 CREATE POLICY "students_read_self" ON public.students FOR SELECT TO authenticated
   USING (auth_user_id = auth.uid());
 
 DROP POLICY IF EXISTS "submissions_teacher_manage" ON public.submissions;
+DROP POLICY IF EXISTS "submissions_teacher_manage" ON public.submissions;
 CREATE POLICY "submissions_teacher_manage" ON public.submissions FOR ALL TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
 DROP POLICY IF EXISTS "submissions_student_read_own" ON public.submissions;
+DROP POLICY IF EXISTS "submissions_student_read_own" ON public.submissions;
 CREATE POLICY "submissions_student_read_own" ON public.submissions FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.students s WHERE s.id = student_id AND s.auth_user_id = auth.uid()));
+DROP POLICY IF EXISTS "submissions_student_insert_own" ON public.submissions;
 DROP POLICY IF EXISTS "submissions_student_insert_own" ON public.submissions;
 CREATE POLICY "submissions_student_insert_own" ON public.submissions FOR INSERT TO authenticated
   WITH CHECK (
@@ -309,8 +325,10 @@ CREATE TRIGGER submissions_protect_student_insert BEFORE INSERT ON public.submis
   FOR EACH ROW EXECUTE FUNCTION public.protect_student_submission();
 
 DROP POLICY IF EXISTS "groups_teacher_manage_assignments" ON public.group_assignments;
+DROP POLICY IF EXISTS "groups_teacher_manage_assignments" ON public.group_assignments;
 CREATE POLICY "groups_teacher_manage_assignments" ON public.group_assignments FOR ALL TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
+DROP POLICY IF EXISTS "groups_student_read_assignments" ON public.group_assignments;
 DROP POLICY IF EXISTS "groups_student_read_assignments" ON public.group_assignments;
 CREATE POLICY "groups_student_read_assignments" ON public.group_assignments FOR SELECT TO authenticated
   USING (EXISTS (
@@ -320,27 +338,35 @@ CREATE POLICY "groups_student_read_assignments" ON public.group_assignments FOR 
     WHERE g.assignment_id = group_assignments.id AND s.auth_user_id = auth.uid()
   ));
 DROP POLICY IF EXISTS "group_structures_teacher_manage" ON public.group_assignment_groups;
+DROP POLICY IF EXISTS "group_structures_teacher_manage" ON public.group_assignment_groups;
 CREATE POLICY "group_structures_teacher_manage" ON public.group_assignment_groups FOR ALL TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
+DROP POLICY IF EXISTS "group_structures_student_read" ON public.group_assignment_groups;
 DROP POLICY IF EXISTS "group_structures_student_read" ON public.group_assignment_groups;
 CREATE POLICY "group_structures_student_read" ON public.group_assignment_groups FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.group_assignment_members m JOIN public.students s ON s.id=m.student_id WHERE m.group_id=group_assignment_groups.id AND s.auth_user_id=auth.uid()));
 DROP POLICY IF EXISTS "group_members_teacher_manage" ON public.group_assignment_members;
+DROP POLICY IF EXISTS "group_members_teacher_manage" ON public.group_assignment_members;
 CREATE POLICY "group_members_teacher_manage" ON public.group_assignment_members FOR ALL TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
+DROP POLICY IF EXISTS "group_members_student_read_own" ON public.group_assignment_members;
 DROP POLICY IF EXISTS "group_members_student_read_own" ON public.group_assignment_members;
 CREATE POLICY "group_members_student_read_own" ON public.group_assignment_members FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.students s WHERE s.id=student_id AND s.auth_user_id=auth.uid()));
 DROP POLICY IF EXISTS "group_submissions_teacher_manage" ON public.group_submissions;
+DROP POLICY IF EXISTS "group_submissions_teacher_manage" ON public.group_submissions;
 CREATE POLICY "group_submissions_teacher_manage" ON public.group_submissions FOR ALL TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
+DROP POLICY IF EXISTS "group_submissions_student_read_member" ON public.group_submissions;
 DROP POLICY IF EXISTS "group_submissions_student_read_member" ON public.group_submissions;
 CREATE POLICY "group_submissions_student_read_member" ON public.group_submissions FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.group_assignment_members m JOIN public.students s ON s.id=m.student_id WHERE m.group_id=group_submissions.group_id AND s.auth_user_id=auth.uid()));
 DROP POLICY IF EXISTS "group_submissions_student_insert_member" ON public.group_submissions;
+DROP POLICY IF EXISTS "group_submissions_student_insert_member" ON public.group_submissions;
 CREATE POLICY "group_submissions_student_insert_member" ON public.group_submissions FOR INSERT TO authenticated
   WITH CHECK (EXISTS (SELECT 1 FROM public.group_assignment_members m JOIN public.students s ON s.id=m.student_id WHERE m.group_id=group_submissions.group_id AND s.auth_user_id=auth.uid())
     AND EXISTS (SELECT 1 FROM public.group_assignments a WHERE a.id=assignment_id AND (a.deadline IS NULL OR a.deadline >= now())));
+DROP POLICY IF EXISTS "group_submissions_student_update_member" ON public.group_submissions;
 DROP POLICY IF EXISTS "group_submissions_student_update_member" ON public.group_submissions;
 CREATE POLICY "group_submissions_student_update_member" ON public.group_submissions FOR UPDATE TO authenticated
   USING (EXISTS (SELECT 1 FROM public.group_assignment_members m JOIN public.students s ON s.id=m.student_id WHERE m.group_id=group_submissions.group_id AND s.auth_user_id=auth.uid()))
@@ -371,26 +397,36 @@ CREATE TRIGGER group_submissions_normalize BEFORE INSERT OR UPDATE ON public.gro
   FOR EACH ROW EXECUTE FUNCTION public.normalize_group_submission();
 
 DROP POLICY IF EXISTS "quizzes_read_authenticated" ON public.quizzes;
+DROP POLICY IF EXISTS "quizzes_read_authenticated" ON public.quizzes;
 CREATE POLICY "quizzes_read_authenticated" ON public.quizzes FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS "quizzes_teacher_manage" ON public.quizzes;
 DROP POLICY IF EXISTS "quizzes_teacher_manage" ON public.quizzes;
 CREATE POLICY "quizzes_teacher_manage" ON public.quizzes FOR ALL TO authenticated USING (public.is_teacher()) WITH CHECK (public.is_teacher());
 DROP POLICY IF EXISTS "questions_read_authenticated" ON public.quiz_questions;
+DROP POLICY IF EXISTS "questions_read_authenticated" ON public.quiz_questions;
 CREATE POLICY "questions_read_authenticated" ON public.quiz_questions FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS "questions_teacher_manage" ON public.quiz_questions;
 DROP POLICY IF EXISTS "questions_teacher_manage" ON public.quiz_questions;
 CREATE POLICY "questions_teacher_manage" ON public.quiz_questions FOR ALL TO authenticated USING (public.is_teacher()) WITH CHECK (public.is_teacher());
 DROP POLICY IF EXISTS "question_keys_teacher_manage" ON public.quiz_question_keys;
+DROP POLICY IF EXISTS "question_keys_teacher_manage" ON public.quiz_question_keys;
 CREATE POLICY "question_keys_teacher_manage" ON public.quiz_question_keys FOR ALL TO authenticated USING (public.is_teacher()) WITH CHECK (public.is_teacher());
 DROP POLICY IF EXISTS "quiz_submissions_teacher_read" ON public.quiz_submissions;
+DROP POLICY IF EXISTS "quiz_submissions_teacher_read" ON public.quiz_submissions;
 CREATE POLICY "quiz_submissions_teacher_read" ON public.quiz_submissions FOR SELECT TO authenticated USING (public.is_teacher());
+DROP POLICY IF EXISTS "quiz_submissions_student_manage_own" ON public.quiz_submissions;
 DROP POLICY IF EXISTS "quiz_submissions_student_manage_own" ON public.quiz_submissions;
 CREATE POLICY "quiz_submissions_student_manage_own" ON public.quiz_submissions FOR ALL TO authenticated
   USING (EXISTS (SELECT 1 FROM public.students s WHERE s.id=student_id AND s.auth_user_id=auth.uid()))
   WITH CHECK (EXISTS (SELECT 1 FROM public.students s WHERE s.id=student_id AND s.auth_user_id=auth.uid()));
 
 DROP POLICY IF EXISTS "messages_read_authenticated" ON public.messages;
+DROP POLICY IF EXISTS "messages_read_authenticated" ON public.messages;
 CREATE POLICY "messages_read_authenticated" ON public.messages FOR SELECT TO authenticated USING (true);
 DROP POLICY IF EXISTS "messages_insert_own" ON public.messages;
+DROP POLICY IF EXISTS "messages_insert_own" ON public.messages;
 CREATE POLICY "messages_insert_own" ON public.messages FOR INSERT TO authenticated WITH CHECK (sender_id = auth.uid());
+DROP POLICY IF EXISTS "messages_delete_own_or_teacher" ON public.messages;
 DROP POLICY IF EXISTS "messages_delete_own_or_teacher" ON public.messages;
 CREATE POLICY "messages_delete_own_or_teacher" ON public.messages FOR DELETE TO authenticated
   USING (sender_id = auth.uid() OR public.is_teacher());
@@ -409,11 +445,15 @@ DROP TRIGGER IF EXISTS messages_set_sender_identity ON public.messages;
 CREATE TRIGGER messages_set_sender_identity BEFORE INSERT ON public.messages
   FOR EACH ROW EXECUTE FUNCTION public.set_message_sender_identity();
 DROP POLICY IF EXISTS "chat_settings_read_authenticated" ON public.chat_settings;
+DROP POLICY IF EXISTS "chat_settings_read_authenticated" ON public.chat_settings;
 CREATE POLICY "chat_settings_read_authenticated" ON public.chat_settings FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS "chat_settings_teacher_manage" ON public.chat_settings;
 DROP POLICY IF EXISTS "chat_settings_teacher_manage" ON public.chat_settings;
 CREATE POLICY "chat_settings_teacher_manage" ON public.chat_settings FOR ALL TO authenticated USING (public.is_teacher()) WITH CHECK (public.is_teacher());
 DROP POLICY IF EXISTS "enrollments_teacher_manage" ON public.course_enrollments;
+DROP POLICY IF EXISTS "enrollments_teacher_manage" ON public.course_enrollments;
 CREATE POLICY "enrollments_teacher_manage" ON public.course_enrollments FOR ALL TO authenticated USING (public.is_teacher()) WITH CHECK (public.is_teacher());
+DROP POLICY IF EXISTS "enrollments_student_read_own" ON public.course_enrollments;
 DROP POLICY IF EXISTS "enrollments_student_read_own" ON public.course_enrollments;
 CREATE POLICY "enrollments_student_read_own" ON public.course_enrollments FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.students s WHERE s.id=course_enrollments.student_id AND s.auth_user_id=auth.uid()));
@@ -428,6 +468,7 @@ VALUES ('class-work', 'class-work', FALSE, 26214400, ARRAY[
 ])
 ON CONFLICT (id) DO UPDATE SET public = FALSE, file_size_limit = 26214400, allowed_mime_types = EXCLUDED.allowed_mime_types;
 DROP POLICY IF EXISTS "class_work_read_authorized" ON storage.objects;
+DROP POLICY IF EXISTS "class_work_read_authorized" ON storage.objects;
 CREATE POLICY "class_work_read_authorized" ON storage.objects FOR SELECT TO authenticated
   USING (bucket_id = 'class-work' AND (public.is_teacher()
     OR (storage.foldername(name))[1] = 'chat'
@@ -437,12 +478,15 @@ CREATE POLICY "class_work_read_authorized" ON storage.objects FOR SELECT TO auth
       JOIN public.students s ON s.id=m.student_id
       WHERE gs.file_url=storage.objects.name AND s.auth_user_id=auth.uid())));
 DROP POLICY IF EXISTS "class_work_upload_own" ON storage.objects;
+DROP POLICY IF EXISTS "class_work_upload_own" ON storage.objects;
 CREATE POLICY "class_work_upload_own" ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (bucket_id = 'class-work' AND (storage.foldername(name))[2] = auth.uid()::text);
+DROP POLICY IF EXISTS "class_work_update_own_or_teacher" ON storage.objects;
 DROP POLICY IF EXISTS "class_work_update_own_or_teacher" ON storage.objects;
 CREATE POLICY "class_work_update_own_or_teacher" ON storage.objects FOR UPDATE TO authenticated
   USING (bucket_id = 'class-work' AND (public.is_teacher() OR (storage.foldername(name))[2] = auth.uid()::text))
   WITH CHECK (bucket_id = 'class-work' AND (public.is_teacher() OR (storage.foldername(name))[2] = auth.uid()::text));
+DROP POLICY IF EXISTS "class_work_delete_own_or_teacher" ON storage.objects;
 DROP POLICY IF EXISTS "class_work_delete_own_or_teacher" ON storage.objects;
 CREATE POLICY "class_work_delete_own_or_teacher" ON storage.objects FOR DELETE TO authenticated
   USING (bucket_id = 'class-work' AND (public.is_teacher() OR (storage.foldername(name))[2] = auth.uid()::text));
@@ -471,18 +515,22 @@ VALUES ('videos', 'videos', FALSE, 104857600, ARRAY[
 ON CONFLICT (id) DO UPDATE SET public = FALSE, file_size_limit = 104857600, allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 DROP POLICY IF EXISTS "videos_read_activity_document" ON storage.objects;
+DROP POLICY IF EXISTS "videos_read_activity_document" ON storage.objects;
 CREATE POLICY "videos_read_activity_document" ON storage.objects FOR SELECT TO authenticated
   USING (bucket_id = 'videos' AND (public.is_teacher() OR EXISTS (
     SELECT 1 FROM public.activities a
     WHERE a.document_url = storage.objects.name AND a.status = 'available'
   )));
 DROP POLICY IF EXISTS "videos_teacher_upload" ON storage.objects;
+DROP POLICY IF EXISTS "videos_teacher_upload" ON storage.objects;
 CREATE POLICY "videos_teacher_upload" ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (bucket_id = 'videos' AND public.is_teacher());
+DROP POLICY IF EXISTS "videos_teacher_update" ON storage.objects;
 DROP POLICY IF EXISTS "videos_teacher_update" ON storage.objects;
 CREATE POLICY "videos_teacher_update" ON storage.objects FOR UPDATE TO authenticated
   USING (bucket_id = 'videos' AND public.is_teacher())
   WITH CHECK (bucket_id = 'videos' AND public.is_teacher());
+DROP POLICY IF EXISTS "videos_teacher_delete" ON storage.objects;
 DROP POLICY IF EXISTS "videos_teacher_delete" ON storage.objects;
 CREATE POLICY "videos_teacher_delete" ON storage.objects FOR DELETE TO authenticated
   USING (bucket_id = 'videos' AND public.is_teacher());
@@ -585,25 +633,30 @@ CREATE INDEX IF NOT EXISTS idx_learning_resources_created_at ON public.learning_
 ALTER TABLE public.learning_resources ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Published resources are readable" ON public.learning_resources;
+DROP POLICY IF EXISTS "Published resources are readable" ON public.learning_resources;
 CREATE POLICY "Published resources are readable" ON public.learning_resources
   FOR SELECT USING (is_published = TRUE);
 
+DROP POLICY IF EXISTS "Teachers read all resources" ON public.learning_resources;
 DROP POLICY IF EXISTS "Teachers read all resources" ON public.learning_resources;
 CREATE POLICY "Teachers read all resources" ON public.learning_resources
   FOR SELECT TO authenticated
   USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'teacher');
 
 DROP POLICY IF EXISTS "Teachers insert resources" ON public.learning_resources;
+DROP POLICY IF EXISTS "Teachers insert resources" ON public.learning_resources;
 CREATE POLICY "Teachers insert resources" ON public.learning_resources
   FOR INSERT TO authenticated
   WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'teacher');
 
+DROP POLICY IF EXISTS "Teachers update resources" ON public.learning_resources;
 DROP POLICY IF EXISTS "Teachers update resources" ON public.learning_resources;
 CREATE POLICY "Teachers update resources" ON public.learning_resources
   FOR UPDATE TO authenticated
   USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'teacher')
   WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'teacher');
 
+DROP POLICY IF EXISTS "Teachers delete resources" ON public.learning_resources;
 DROP POLICY IF EXISTS "Teachers delete resources" ON public.learning_resources;
 CREATE POLICY "Teachers delete resources" ON public.learning_resources
   FOR DELETE TO authenticated
@@ -613,6 +666,7 @@ INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 VALUES ('learning-resources', 'learning-resources', FALSE, 104857600, NULL)
 ON CONFLICT (id) DO UPDATE SET public = FALSE, file_size_limit = 104857600, allowed_mime_types = NULL;
 
+DROP POLICY IF EXISTS "Published resource files are readable" ON storage.objects;
 DROP POLICY IF EXISTS "Published resource files are readable" ON storage.objects;
 CREATE POLICY "Published resource files are readable" ON storage.objects
   FOR SELECT USING (
@@ -624,6 +678,7 @@ CREATE POLICY "Published resource files are readable" ON storage.objects
   );
 
 DROP POLICY IF EXISTS "Teachers upload learning resource files" ON storage.objects;
+DROP POLICY IF EXISTS "Teachers upload learning resource files" ON storage.objects;
 CREATE POLICY "Teachers upload learning resource files" ON storage.objects
   FOR INSERT TO authenticated
   WITH CHECK (
@@ -631,6 +686,7 @@ CREATE POLICY "Teachers upload learning resource files" ON storage.objects
     AND (auth.jwt() -> 'app_metadata' ->> 'role') = 'teacher'
   );
 
+DROP POLICY IF EXISTS "Teachers update learning resource files" ON storage.objects;
 DROP POLICY IF EXISTS "Teachers update learning resource files" ON storage.objects;
 CREATE POLICY "Teachers update learning resource files" ON storage.objects
   FOR UPDATE TO authenticated
@@ -644,12 +700,14 @@ CREATE POLICY "Teachers update learning resource files" ON storage.objects
   );
 
 DROP POLICY IF EXISTS "Teachers delete learning resource files" ON storage.objects;
+DROP POLICY IF EXISTS "Teachers delete learning resource files" ON storage.objects;
 CREATE POLICY "Teachers delete learning resource files" ON storage.objects
   FOR DELETE TO authenticated
   USING (
     bucket_id = 'learning-resources'
     AND (auth.jwt() -> 'app_metadata' ->> 'role') = 'teacher'
   );
+DROP POLICY IF EXISTS "Teachers read learning resource files" ON storage.objects;
 DROP POLICY IF EXISTS "Teachers read learning resource files" ON storage.objects;
 CREATE POLICY "Teachers read learning resource files" ON storage.objects
   FOR SELECT TO authenticated
@@ -675,14 +733,18 @@ DROP POLICY IF EXISTS "Teachers insert resources" ON public.learning_resources;
 DROP POLICY IF EXISTS "Teachers update resources" ON public.learning_resources;
 DROP POLICY IF EXISTS "Teachers delete resources" ON public.learning_resources;
 DROP POLICY IF EXISTS "resources_read_published_or_teacher" ON public.learning_resources;
+DROP POLICY IF EXISTS "resources_read_published_or_teacher" ON public.learning_resources;
 CREATE POLICY "resources_read_published_or_teacher" ON public.learning_resources FOR SELECT TO authenticated
   USING (is_published OR public.is_teacher());
+DROP POLICY IF EXISTS "resources_teacher_insert" ON public.learning_resources;
 DROP POLICY IF EXISTS "resources_teacher_insert" ON public.learning_resources;
 CREATE POLICY "resources_teacher_insert" ON public.learning_resources FOR INSERT TO authenticated
   WITH CHECK (public.is_teacher());
 DROP POLICY IF EXISTS "resources_teacher_update" ON public.learning_resources;
+DROP POLICY IF EXISTS "resources_teacher_update" ON public.learning_resources;
 CREATE POLICY "resources_teacher_update" ON public.learning_resources FOR UPDATE TO authenticated
   USING (public.is_teacher()) WITH CHECK (public.is_teacher());
+DROP POLICY IF EXISTS "resources_teacher_delete" ON public.learning_resources;
 DROP POLICY IF EXISTS "resources_teacher_delete" ON public.learning_resources;
 CREATE POLICY "resources_teacher_delete" ON public.learning_resources FOR DELETE TO authenticated
   USING (public.is_teacher());
@@ -693,17 +755,21 @@ DROP POLICY IF EXISTS "Teachers delete learning resource files" ON storage.objec
 DROP POLICY IF EXISTS "Teachers read learning resource files" ON storage.objects;
 DROP POLICY IF EXISTS "Published resource files are readable" ON storage.objects;
 DROP POLICY IF EXISTS "learning_resource_objects_read" ON storage.objects;
+DROP POLICY IF EXISTS "learning_resource_objects_read" ON storage.objects;
 CREATE POLICY "learning_resource_objects_read" ON storage.objects FOR SELECT TO authenticated
   USING (bucket_id = 'learning-resources' AND (public.is_teacher() OR EXISTS (
     SELECT 1 FROM public.learning_resources r WHERE r.storage_path = storage.objects.name AND r.is_published
   )));
 DROP POLICY IF EXISTS "learning_resource_objects_insert" ON storage.objects;
+DROP POLICY IF EXISTS "learning_resource_objects_insert" ON storage.objects;
 CREATE POLICY "learning_resource_objects_insert" ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (bucket_id = 'learning-resources' AND public.is_teacher());
+DROP POLICY IF EXISTS "learning_resource_objects_update" ON storage.objects;
 DROP POLICY IF EXISTS "learning_resource_objects_update" ON storage.objects;
 CREATE POLICY "learning_resource_objects_update" ON storage.objects FOR UPDATE TO authenticated
   USING (bucket_id = 'learning-resources' AND public.is_teacher())
   WITH CHECK (bucket_id = 'learning-resources' AND public.is_teacher());
+DROP POLICY IF EXISTS "learning_resource_objects_delete" ON storage.objects;
 DROP POLICY IF EXISTS "learning_resource_objects_delete" ON storage.objects;
 CREATE POLICY "learning_resource_objects_delete" ON storage.objects FOR DELETE TO authenticated
   USING (bucket_id = 'learning-resources' AND public.is_teacher());
@@ -1318,6 +1384,7 @@ BEGIN
     WHEN 'analytics' THEN 5
     WHEN 'readiness-analysis' THEN 5
     WHEN 'student-account' THEN 10
+    WHEN 'class-catalog' THEN 120
     WHEN 'account-password' THEN 6
     ELSE NULL
   END;
@@ -1468,6 +1535,7 @@ BEGIN
     WHEN 'analytics' THEN 5
     WHEN 'readiness-analysis' THEN 5
     WHEN 'student-account' THEN 10
+    WHEN 'class-catalog' THEN 120
     WHEN 'account-password' THEN 6
     WHEN 'submission' THEN 12
     WHEN 'group-submission' THEN 12
@@ -2203,10 +2271,12 @@ BEGIN
     WHEN 'analytics' THEN 5
     WHEN 'readiness-analysis' THEN 5
     WHEN 'student-account' THEN 10
+    WHEN 'class-catalog' THEN 120
     WHEN 'account-password' THEN 6
     WHEN 'submission' THEN 12
     WHEN 'group-submission' THEN 12
     WHEN 'student-question' THEN 20
+    WHEN 'class-catalog' THEN 120
     ELSE NULL
   END;
   IF expected_limit IS NULL OR p_limit < 1 OR p_limit > expected_limit THEN
@@ -2430,6 +2500,268 @@ ALTER TABLE public.quiz_submissions
   ADD COLUMN IF NOT EXISTS review JSONB;
 
 CREATE INDEX IF NOT EXISTS idx_quiz_submissions_student ON public.quiz_submissions (student_id, created_at DESC);
+
+
+-- Chot: bao dam trigger tu tao ho so hoc sinh (an toan chay lai nhieu lan)
+CREATE OR REPLACE FUNCTION public.create_student_profile()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  INSERT INTO public.profiles (id, role, full_name)
+  VALUES (NEW.id, 'student', COALESCE(NEW.raw_user_meta_data ->> 'full_name', ''))
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS on_auth_user_created_profile ON auth.users;
+CREATE TRIGGER on_auth_user_created_profile
+  AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.create_student_profile();
+
+-- ===== 20261104001300_classes_management.sql =====
+-- Quản lý lớp học: danh mục lớp -> học sinh thuộc lớp.
+-- Một học sinh thuộc đúng một lớp (students.class_name tham chiếu classes.name).
+
+CREATE TABLE IF NOT EXISTS public.classes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL UNIQUE,
+  grade_level TEXT,
+  school_year TEXT,
+  homeroom_teacher TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_classes_name ON public.classes (name);
+
+ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.classes FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.classes TO authenticated;
+GRANT ALL ON public.classes TO service_role;
+
+DROP POLICY IF EXISTS "classes_read_authenticated" ON public.classes;
+DROP POLICY IF EXISTS "classes_read_authenticated" ON public.classes;
+CREATE POLICY "classes_read_authenticated"
+  ON public.classes FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "classes_teacher_manage" ON public.classes;
+DROP POLICY IF EXISTS "classes_teacher_manage" ON public.classes;
+CREATE POLICY "classes_teacher_manage"
+  ON public.classes FOR ALL TO authenticated
+  USING (public.is_teacher()) WITH CHECK (public.is_teacher());
+
+-- Cập nhật updated_at khi sửa lớp.
+CREATE OR REPLACE FUNCTION public.touch_updated_at()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_classes_touch ON public.classes;
+CREATE TRIGGER trg_classes_touch BEFORE UPDATE ON public.classes
+  FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+-- Đồng bộ: mọi class_name của học sinh đều phải có trong danh mục lớp (nếu bảng đã có dữ liệu).
+-- Không chặn dữ liệu cũ; chỉ đảm bảo danh mục lớp dùng chung.
+
+
+-- ===== 20261105000100_teacher_model_answer.sql =====
+-- "Ghi chú đáp án đúng của cô" cho bài tự luận:
+-- Giáo viên nhập đáp án mẫu khi chấm; học sinh thấy sau khi bài được chấm (status = graded).
+ALTER TABLE public.submissions
+  ADD COLUMN IF NOT EXISTS teacher_model_answer TEXT;
+
+ALTER TABLE public.submissions
+  DROP CONSTRAINT IF EXISTS submissions_teacher_model_answer_length;
+ALTER TABLE public.submissions
+  ADD CONSTRAINT submissions_teacher_model_answer_length
+  CHECK (teacher_model_answer IS NULL OR char_length(teacher_model_answer) <= 5000);
+
+-- Bài nhóm cũng hỗ trợ đáp án mẫu của cô.
+ALTER TABLE public.group_submissions
+  ADD COLUMN IF NOT EXISTS teacher_model_answer TEXT;
+
+ALTER TABLE public.group_submissions
+  DROP CONSTRAINT IF EXISTS group_submissions_teacher_model_answer_length;
+ALTER TABLE public.group_submissions
+  ADD CONSTRAINT group_submissions_teacher_model_answer_length
+  CHECK (teacher_model_answer IS NULL OR char_length(teacher_model_answer) <= 5000);
+
+-- Học sinh chỉ đọc đáp án mẫu khi bài đã được chấm xong (đúng quy tắc: không lộ đáp án khi chưa chấm).
+-- Policy đọc submissions của học sinh đã có; cột mới tự đi theo SELECT *. Ràng buộc hiển thị do app
+-- (chưa graded thì không render). Trigger bảo vệ: học sinh không tự ghi đè cột này.
+CREATE OR REPLACE FUNCTION public.protect_submission_teacher_columns()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF auth.role() = 'authenticated' AND NOT public.is_teacher() THEN
+    NEW.teacher_model_answer := OLD.teacher_model_answer;
+    NEW.teacher_feedback := OLD.teacher_feedback;
+    NEW.final_score := OLD.final_score;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_protect_submission_teacher_columns ON public.submissions;
+CREATE TRIGGER trg_protect_submission_teacher_columns BEFORE UPDATE ON public.submissions
+  FOR EACH ROW EXECUTE FUNCTION public.protect_submission_teacher_columns();
+
+DROP TRIGGER IF EXISTS trg_protect_group_submission_teacher_columns ON public.group_submissions;
+CREATE TRIGGER trg_protect_group_submission_teacher_columns BEFORE UPDATE ON public.group_submissions
+  FOR EACH ROW EXECUTE FUNCTION public.protect_submission_teacher_columns();
+
+-- ===== 20261106000100_message_sender_role.sql =====
+-- Phân biệt vai trò người gửi trong kênh thảo luận.
+-- Trước đây app đoán giáo viên qua tên hiển thị ("Cô ..."/"(Giáo viên)") nên hiển thị sai khi tên khác quy ước.
+-- Cột sender_role do DB/trigger gán theo profiles.role của auth.uid(), KHÔNG tin dữ liệu client gửi lên.
+ALTER TABLE public.messages
+  ADD COLUMN IF NOT EXISTS sender_role TEXT;
+
+ALTER TABLE public.messages
+  DROP CONSTRAINT IF EXISTS messages_sender_role_check;
+ALTER TABLE public.messages
+  ADD CONSTRAINT messages_sender_role_check
+  CHECK (sender_role IS NULL OR sender_role IN ('teacher', 'student'));
+
+-- Backfill dữ liệu cũ từ profiles (chỉ khi có sender_id).
+UPDATE public.messages AS m
+SET sender_role = p.role
+FROM public.profiles AS p
+WHERE m.sender_id = p.id AND m.sender_role IS NULL AND p.role IN ('teacher', 'student');
+
+-- Trigger: mọi tin nhắn mới luôn được gán theo hồ sơ của người đăng nhập (auth.uid()),
+-- nên client không cần (và không thể) tự đặt tên/vai trò/người gửi một cách thiếu nhất quán.
+CREATE OR REPLACE FUNCTION public.set_message_sender_role()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_profile RECORD;
+BEGIN
+  -- Lấy hồ sơ của người đang đăng nhập (ưu tiên auth.uid(); giữ sender_id cũ nếu có).
+  SELECT p.id, p.role, p.full_name
+    INTO v_profile
+  FROM public.profiles AS p
+  WHERE p.id = NEW.sender_id
+     OR p.id = auth.uid()
+  ORDER BY (p.id = NEW.sender_id) DESC, (p.id = auth.uid()) DESC
+  LIMIT 1;
+
+  IF v_profile.id IS NOT NULL THEN
+    NEW.sender_id := v_profile.id;
+    NEW.sender_role := v_profile.role;
+    -- Chỉ điền tên nếu client chưa cung cấp tên riêng hợp lệ (tránh ghi đè tên hiển thị tùy chỉnh).
+    IF NEW.sender_name IS NULL OR NEW.sender_name = '' OR NEW.sender_name IN ('Cô Hương Xuân (Giáo viên)', 'Giáo viên', 'Cô ... (Giáo viên)') THEN
+      NEW.sender_name := v_profile.full_name;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_messages_sender_role ON public.messages;
+CREATE TRIGGER trg_messages_sender_role BEFORE INSERT OR UPDATE ON public.messages
+  FOR EACH ROW EXECUTE FUNCTION public.set_message_sender_role();
+
+CREATE INDEX IF NOT EXISTS idx_messages_sender_role ON public.messages (sender_role);
+
+
+-- ===== 20261106000200_ensure_class_from_student.sql =====
+-- Đồng bộ danh mục lớp: khi học sinh được gán một class_name chưa có trong public.classes,
+-- tự tạo dòng lớp tương ứng để danh mục lớp không bị lệch với danh sách học sinh.
+-- (Không dùng FOREIGN KEY để giữ tương thích dữ liệu cũ; xóa lớp vẫn không ảnh hưởng hồ sơ học sinh.)
+CREATE OR REPLACE FUNCTION public.ensure_class_exists()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.class_name IS NOT NULL AND btrim(NEW.class_name) <> '' THEN
+    INSERT INTO public.classes (name) VALUES (btrim(NEW.class_name))
+    ON CONFLICT (name) DO NOTHING;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_students_ensure_class ON public.students;
+CREATE TRIGGER trg_students_ensure_class
+  AFTER INSERT OR UPDATE OF class_name ON public.students
+  FOR EACH ROW EXECUTE FUNCTION public.ensure_class_exists();
+
+-- Backfill: bổ sung mọi lớp đang được dùng trong students nhưng chưa có trong classes.
+INSERT INTO public.classes (name)
+SELECT DISTINCT btrim(s.class_name)
+FROM public.students AS s
+WHERE s.class_name IS NOT NULL AND btrim(s.class_name) <> ''
+ON CONFLICT (name) DO NOTHING;
+
+
+-- ===== 20261106000300_students_require_class.sql =====
+-- Bắt buộc học sinh thuộc một lớp rõ ràng: bỏ giá trị mặc định '11A1'.
+-- Trước đây DEFAULT '11A1' khiến mọi hồ sơ tạo thiếu lớp đều bị "nhét" vào lớp 11A1.
+ALTER TABLE public.students ALTER COLUMN class_name DROP DEFAULT;
+
+-- Chặn lớp rỗng: mỗi học sinh phải có lớp (đã trim khoảng trắng).
+ALTER TABLE public.students DROP CONSTRAINT IF EXISTS students_class_name_not_blank;
+ALTER TABLE public.students
+  ADD CONSTRAINT students_class_name_not_blank
+  CHECK (btrim(class_name) <> '');
+
+
+-- ===== 20261107000100_password_audit_log.sql =====
+-- Mục 5 (mở rộng): theo dõi nhật ký đổi mật khẩu để máy chủ kiểm tra được.
+--
+-- Vấn đề trước đây: đổi mật khẩu giáo viên xảy ra ở Supabase Auth, nhưng máy
+-- chủ không có dấu vết nào để (a) biết lần đổi gần nhất, (b) buộc các phiên
+-- khác đăng nhập lại, (c) hiển thị trạng thái bảo mật cho giáo viên khác dùng
+-- chung hệ thống. Ba cột dưới đây lấp khoảng trống đó.
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS password_changed_by UUID REFERENCES auth.users(id) ON DELETE SET NULL;
+-- Đếm số lần đổi để phát hiện bất thường và hiển thị lịch sử ngắn gọn.
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS password_change_count INTEGER NOT NULL DEFAULT 0;
+
+COMMENT ON COLUMN public.profiles.password_changed_at IS 'Thời điểm máy chủ xác nhận đổi mật khẩu thành công (không do trình duyệt tự khai).';
+COMMENT ON COLUMN public.profiles.password_changed_by IS 'Tài khoản thực hiện đổi mật khẩu; dùng để phân biệt tự đổi và quản trị cấp lại.';
+COMMENT ON COLUMN public.profiles.password_change_count IS 'Số lần đổi mật khẩu đã xác nhận phía máy chủ.';
+
+-- Bảng nhật ký: một dòng cho mỗi lần đổi, kèm lý do và liên kết phiên.
+CREATE TABLE IF NOT EXISTS public.password_audit_log (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'teacher',
+  reason TEXT NOT NULL DEFAULT 'self-service',
+  changed_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_password_audit_user_created
+  ON public.password_audit_log (user_id, created_at DESC);
+
+ALTER TABLE public.password_audit_log ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.password_audit_log FROM anon, authenticated;
+GRANT ALL ON public.password_audit_log TO service_role;
+
+-- Chỉ service_role (route /api/teacher/update-password) ghi nhật ký; người dùng
+-- đọc được bản ghi của chính mình để hiển thị trạng thái bảo mật trong cổng.
+DROP POLICY IF EXISTS "password_audit_read_own" ON public.password_audit_log;
+DROP POLICY IF EXISTS "password_audit_read_own" ON public.password_audit_log;
+CREATE POLICY "password_audit_read_own"
+  ON public.password_audit_log FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "password_audit_service_manage" ON public.password_audit_log;
+DROP POLICY IF EXISTS "password_audit_service_manage" ON public.password_audit_log;
+CREATE POLICY "password_audit_service_manage"
+  ON public.password_audit_log FOR ALL TO service_role
+  USING (true) WITH CHECK (true);
 
 
 -- Chot: bao dam trigger tu tao ho so hoc sinh (an toan chay lai nhieu lan)

@@ -6,6 +6,7 @@ import { Clock, Trophy, Loader2 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import MathText from "@/components/MathText";
+import { notify, confirmAction } from "@/lib/notify";
 
 function QuizContent() {
   const searchParams = useSearchParams();
@@ -26,7 +27,11 @@ function QuizContent() {
 
   const handleSubmit = useCallback(async (autoSubmit = false) => {
     if (submitting || submitted || !quizId) return;
-    if (!autoSubmit && !confirm("Em có chắc chắn muốn nộp bài?")) return;
+    if (!autoSubmit && !await confirmAction({
+      title: "Nộp bài trắc nghiệm?",
+      body: "Mỗi bài chỉ được nộp một lần. Sau khi nộp, em sẽ thấy điểm và lời giải chi tiết.",
+      confirmLabel: "Nộp bài",
+    })) return;
     setSubmitting(true);
     try {
       const response = await fetch("/api/quiz-submit", {
@@ -39,8 +44,9 @@ function QuizContent() {
       setScore(Number(result.score) || 0);
       if (Array.isArray(result.review)) setReview(result.review);
       setSubmitted(true);
+      notify(`Đã nộp bài. Điểm của em: ${Number(result.score) || 0}/10.`);
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Không nộp được bài.");
+      notify(error instanceof Error ? error.message : "Không nộp được bài.");
     } finally {
       setSubmitting(false);
     }

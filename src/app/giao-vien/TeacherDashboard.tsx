@@ -1,13 +1,12 @@
-"use client";
+﻿"use client";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import ExcelJS from "exceljs";
-import { countAwaitingTeacherReview } from "@/lib/report-metrics.mjs";
+import { notify, confirmAction } from "@/lib/notify";
 import { renameGroupInSubmissions } from "@/lib/group-submissions.mjs";
-import { buildClassReportMetrics } from "@/lib/class-report-metrics.mjs";
+import { exportClassReport } from "@/lib/teacher/export-class-report";
 import {
   LogOut, Home, Video, Users, FileText, Bot, Upload, Archive, RotateCcw,
   Send, Calendar, Download, CheckCircle, Trash2, ArrowLeft, Search,
@@ -28,7 +27,6 @@ import QuizQuestionEditor from "@/components/QuizQuestionEditor";
 import TeacherSidebar from "@/components/teacher/TeacherSidebar";
 import ClassCatalog, { type ClassItem } from "@/components/teacher/ClassCatalog";
 import StudentProgressChart from "@/components/teacher/StudentProgressChart";
-import LoadingState from "@/components/LoadingState";
 import TeacherRegradeTab from "@/components/teacher/TeacherRegradeTab";
 import TeacherOcrTab from "@/components/teacher/TeacherOcrTab";
 import TeacherCreateActivityTab from "@/components/teacher/TeacherCreateActivityTab";
@@ -36,12 +34,14 @@ import TeacherAnalyticsTab from "@/components/teacher/TeacherAnalyticsTab";
 import ScoreHeatmap from "@/components/teacher/ScoreHeatmap";
 import TeacherQuestionsTab from "@/components/teacher/TeacherQuestionsTab";
 import TeacherGradingTab from "@/components/teacher/TeacherGradingTab";
+import TeacherAccountTab from "@/components/teacher/TeacherAccountTab";
+import TeacherTrashTab from "@/components/teacher/TeacherTrashTab";
+import TeacherQuizzesTab from "@/components/teacher/TeacherQuizzesTab";
 import QuestionCard from "@/components/TeacherQuestionCard";
 import { formatVietnameseName, getFirstName, sortVietnameseNames, isHeaderOrInvalidCell, containsDigit, hasInvalidNameCharacters } from "@/lib/vietnameseName";
 import { ACTIVITIES } from "@/lib/data/activities";
 import { extractStudentNamesFromText, extractStudentRowsFromText } from "@/lib/student-import.mjs";
 import { filterStudentRoster, getStudentClassNames, hasStudentInClass } from "@/lib/student-roster.mjs";
-import { splitExcelCellText } from "@/lib/excel-cell-content.mjs";
 import { extractRubricFile } from "@/lib/rubric-import.mjs";
 import { loadBoundedZip } from "@/lib/zip-limits.mjs";
 
@@ -100,33 +100,6 @@ const loadTeacherStudentRoster = async () => {
     accountSchemaMissing: true,
     archiveSchemaMissing: true,
   };
-};
-const readAllReportRows = async <T,>(
-  loadPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-  label: string,
-) => {
-  const pageSize = 500;
-  const maxRows = 50_000;
-  const rows: T[] = [];
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await loadPage(from, from + pageSize - 1);
-    if (error) throw new Error(`${label}: ${error.message}`);
-    const page = data || [];
-    rows.push(...page);
-    if (rows.length > maxRows) throw new Error(`${label} có hơn ${maxRows.toLocaleString("vi-VN")} dòng; hãy lọc dữ liệu rồi xuất từng đợt.`);
-    if (page.length < pageSize) break;
-  }
-  return rows;
-};
-
-const readAllActivityRubricRows = async () => {
-  try {
-    return await readAllReportRows((from, to) => supabase.from("activity_grading_guides").select("activity_id,grading_rubric,rubric_document_name").order("activity_id").range(from, to), "Ma trận chấm cá nhân");
-  } catch (error) {
-    const message = error instanceof Error ? error.message.toLocaleLowerCase() : "";
-    if (!message.includes("rubric_document_name") && !message.includes("schema cache")) throw error;
-    return readAllReportRows((from, to) => supabase.from("activity_grading_guides").select("activity_id,grading_rubric").order("activity_id").range(from, to), "Ma trận chấm cá nhân");
-  }
 };
 
 type GradingGuide = {
@@ -331,12 +304,6 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
   const [trashGroups, setTrashGroups] = useState<any[]>([]);
   const [isLoadingTrash, setIsLoadingTrash] = useState(false);
   // Đổi mật khẩu tài khoản giáo viên
-  const [teacherCurrentPassword, setTeacherCurrentPassword] = useState("");
-  const [teacherNewPassword, setTeacherNewPassword] = useState("");
-  const [teacherConfirmPassword, setTeacherConfirmPassword] = useState("");
-  const [isChangingTeacherPassword, setIsChangingTeacherPassword] = useState(false);
-  const [teacherPasswordError, setTeacherPasswordError] = useState("");
-  const [passwordChangedSuccess, setPasswordChangedSuccess] = useState(false);
   // Danh mục lớp học (lớp -> học sinh)
   const [classCatalog, setClassCatalog] = useState<ClassItem[]>([]);
   const [classCatalogLoading, setClassCatalogLoading] = useState(false);
@@ -484,7 +451,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       if (!res.ok) throw new Error(result.error || "Không lưu được phản hồi.");
       await loadStudentQuestions();
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Không lưu được phản hồi.");
+      notify(error instanceof Error ? error.message : "Không lưu được phản hồi.");
     } finally {
       setQuestionSaving(null);
     }
@@ -506,7 +473,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       if (!res.ok) throw new Error(result.error || "Không đề xuất được câu trả lời.");
       return result.suggestion || null;
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Không đề xuất được câu trả lời.");
+      notify(error instanceof Error ? error.message : "Không đề xuất được câu trả lời.");
       return null;
     }
   };
@@ -556,10 +523,10 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
     const rubric = editRubricText.trim();
     const acceptingSubmissions = (form.elements.namedItem('accepting_submissions') as HTMLInputElement).checked;
     if (editRubricFile && !rubricDocumentSchemaReady && !previewMode) {
-      alert("Cần áp dụng migration 20261031002700_rubric_document_import.sql trước khi lưu file gốc ma trận.");
+      notify("Cần áp dụng migration 20261031002700_rubric_document_import.sql trước khi lưu file gốc ma trận.");
       return;
     }
-    if (rubric.length > 20_000) { alert("Ma trận chấm điểm tối đa 20.000 ký tự."); return; }
+    if (rubric.length > 20_000) { notify("Ma trận chấm điểm tối đa 20.000 ký tự."); return; }
     if (previewMode) {
       setActivities((current) => current.map((activity) => activity.id === id ? {
         ...activity, title, description: desc, video_url: video || null,
@@ -622,7 +589,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
         const { error: cleanupError } = await supabase.storage.from("learning-resources").remove([oldPath]);
         if (cleanupError) console.warn("Không xóa được file ma trận cũ:", cleanupError.message);
       }
-      alert("✅ Đã lưu bài học và ma trận chấm điểm.");
+      notify("✅ Đã lưu bài học và ma trận chấm điểm.");
       setExpandedAct(null);
       setEditRubricFile(null);
       setEditRubricFileName("");
@@ -630,8 +597,8 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       fetchData();
     } catch (error) {
       if (uploadedRubricPath) await supabase.storage.from("learning-resources").remove([uploadedRubricPath]);
-      if (activityUpdated) alert(`Bài học đã cập nhật nhưng ma trận chưa lưu. ${error instanceof Error ? error.message : "Hãy thử lưu lại ma trận."}`);
-      else alert(error instanceof Error ? error.message : "Không thể lưu bài học và ma trận.");
+      if (activityUpdated) notify(`Bài học đã cập nhật nhưng ma trận chưa lưu. ${error instanceof Error ? error.message : "Hãy thử lưu lại ma trận."}`);
+      else notify(error instanceof Error ? error.message : "Không thể lưu bài học và ma trận.");
     } finally {
       setSavingActivityId(null);
     }
@@ -643,13 +610,19 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       setPreviewNotice(`Đã xóa thử bài ${id} khỏi phiên xem trước.`);
       return;
     }
-    if (!confirm(`Bạn có chắc chắn muốn xóa Bài học số ${id}? Thao tác này không thể hoàn tác.`)) return;
+    const confirmed = await confirmAction({
+      title: `Xóa Bài học số ${id}?`,
+      body: "Thao tác này không thể hoàn tác. Bài nộp và điểm liên quan sẽ mất theo bài học.",
+      confirmLabel: "Xóa bài học",
+      danger: true,
+    });
+    if (!confirmed) return;
     const { error } = await supabase.from('activities').delete().eq('id', id);
     if (!error) {
-      alert("Đã xóa bài học thành công!");
+      notify("Đã xóa bài học thành công!");
       fetchData();
     } else {
-      alert("Lỗi khi xóa bài học: " + error.message);
+      notify("Lỗi khi xóa bài học: " + error.message);
     }
   };
 
@@ -664,7 +637,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       return;
     }
     if (file.size > 100 * 1024 * 1024) {
-      alert("Tài liệu không được vượt quá 100 MB.");
+      notify("Tài liệu không được vượt quá 100 MB.");
       input.value = "";
       return;
     }
@@ -693,7 +666,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
         const { error: removeError } = await supabase.storage.from("videos").remove([previousPath]);
         if (removeError) cleanupWarning = " Tài liệu mới đã lưu, nhưng file cũ chưa được dọn khỏi kho.";
       }
-      alert("✅ Đã lưu tài liệu cho bài học!" + cleanupWarning);
+      notify("✅ Đã lưu tài liệu cho bài học!" + cleanupWarning);
       await fetchData();
     } catch (error) {
       if (uploaded && !persisted) {
@@ -701,7 +674,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
         if (cleanupError) console.warn("Không dọn được file tải lên khi lưu thất bại:", cleanupError.message);
       }
       const message = error instanceof Error ? error.message : "Lỗi kết nối cơ sở dữ liệu.";
-      alert(persisted ? "Tài liệu đã lưu nhưng không tải lại được danh sách: " + message : "Không lưu được tài liệu: " + message);
+      notify(persisted ? "Tài liệu đã lưu nhưng không tải lại được danh sách: " + message : "Không lưu được tài liệu: " + message);
     } finally {
       input.value = "";
       setUploadingDocumentActivityId(null);
@@ -717,11 +690,11 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
 
   const executeMergeActivities = async () => {
     if (selectedActsToMerge.length < 2) {
-      alert("Vui lòng chọn ít nhất 2 bài tập để thực hiện gộp!");
+      notify("Vui lòng chọn ít nhất 2 bài tập để thực hiện gộp!");
       return;
     }
     if (!mergeTitle.trim()) {
-      alert("Vui lòng nhập tiêu đề cho bài học sau khi gộp!");
+      notify("Vui lòng nhập tiêu đề cho bài học sau khi gộp!");
       return;
     }
 
@@ -743,19 +716,19 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
     }
 
     const { error: activityError } = await supabase.from('activities').update({ title: mergeTitle.trim(), description: mergedDesc }).eq('id', targetId);
-    if (activityError) { alert("Không gộp được hoạt động: " + activityError.message); return; }
+    if (activityError) { notify("Không gộp được hoạt động: " + activityError.message); return; }
     const target = actsToMerge.find((activity) => activity.id === targetId);
     const { error: guideError } = await supabase.from('activity_grading_guides').upsert({ activity_id: targetId, model_answer: target?.model_answer || null, grading_rubric: mergedRubric || null });
-    if (guideError) { alert("Đã cập nhật hoạt động nhưng không lưu được tiêu chí gộp: " + guideError.message); return; }
+    if (guideError) { notify("Đã cập nhật hoạt động nhưng không lưu được tiêu chí gộp: " + guideError.message); return; }
 
     for (const oldId of removeIds) {
       const { error: submissionError } = await supabase.from('submissions').update({ activity_id: targetId }).eq('activity_id', oldId);
-      if (submissionError) { alert(`Dừng gộp ở bài ${oldId}: ${submissionError.message}`); fetchData(); return; }
+      if (submissionError) { notify(`Dừng gộp ở bài ${oldId}: ${submissionError.message}`); fetchData(); return; }
       const { error: deleteError } = await supabase.from('activities').delete().eq('id', oldId);
-      if (deleteError) { alert(`Đã chuyển bài nộp nhưng không xóa được bài ${oldId}: ${deleteError.message}`); fetchData(); return; }
+      if (deleteError) { notify(`Đã chuyển bài nộp nhưng không xóa được bài ${oldId}: ${deleteError.message}`); fetchData(); return; }
     }
 
-    alert(`✅ Đã gộp thành công ${selectedActsToMerge.length} bài thành Bài số ${targetId}: "${mergeTitle}"!`);
+    notify(`✅ Đã gộp thành công ${selectedActsToMerge.length} bài thành Bài số ${targetId}: "${mergeTitle}"!`);
     setSelectedActsToMerge([]);
     setShowMergeModal(false);
     setMergeTitle("");
@@ -767,11 +740,11 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
     e.preventDefault();
     if (isCreatingAct || isImportingNewActRubric) return;
     if (!newActTitle.trim()) {
-      alert("Vui lòng nhập tên bài tập mới!");
+      notify("Vui lòng nhập tên bài tập mới!");
       return;
     }
     if (newActRubricFile && !rubricDocumentSchemaReady && !previewMode) {
-      alert("Cần áp dụng migration 20261031002700_rubric_document_import.sql trước khi lưu file gốc ma trận.");
+      notify("Cần áp dụng migration 20261031002700_rubric_document_import.sql trước khi lưu file gốc ma trận.");
       return;
     }
     if (previewMode) {
@@ -840,7 +813,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       const { error: guideError } = await supabase.from('activity_grading_guides').upsert(guidePayload);
       if (guideError) throw new Error("Không lưu được ma trận chấm: " + guideError.message);
 
-      alert(`✅ Đã tạo thành công Bài tập số ${createdActivity.id}!`);
+      notify(`✅ Đã tạo thành công Bài tập số ${createdActivity.id}!`);
       setNewActTitle("");
       setNewActDesc("");
       setNewActVideo("");
@@ -862,7 +835,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       if (createdActivityId !== null) await supabase.from("activities").delete().eq("id", createdActivityId);
       if (uploadedRubricPath) await supabase.storage.from("learning-resources").remove([uploadedRubricPath]);
       if (uploadedDocUrl) await supabase.storage.from("videos").remove([uploadedDocUrl]);
-      alert("Không tạo được bài học: " + (err instanceof Error ? err.message : "Lỗi kết nối cơ sở dữ liệu."));
+      notify("Không tạo được bài học: " + (err instanceof Error ? err.message : "Lỗi kết nối cơ sở dữ liệu."));
     } finally {
       setIsCreatingAct(false);
     }
@@ -871,19 +844,19 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
   const createGroupAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
     const title = newGroupTitle.trim();
-    if (!title) return alert("Nhập tên bài tập nhóm trước khi lưu.");
-    if (newGroupClassName === "__choose__") return alert("Hãy chọn lớp nhận bài nhóm hoặc chọn tất cả lớp.");
+    if (!title) return notify("Nhập tên bài tập nhóm trước khi lưu.");
+    if (newGroupClassName === "__choose__") return notify("Hãy chọn lớp nhận bài nhóm hoặc chọn tất cả lớp.");
     const className = newGroupClassName === "__all__" ? null : newGroupClassName.trim();
     const targetStudents = className ? filterStudentRoster(activeStudents, className, "") : activeStudents;
     if (!Number.isInteger(numGroups) || numGroups < 1 || numGroups > 50 || !Number.isInteger(maxStudentsPerGroup) || maxStudentsPerGroup < 1 || maxStudentsPerGroup > 100) {
-      return alert("Số nhóm phải từ 1–50 và sĩ số tối đa mỗi nhóm phải từ 1–100.");
+      return notify("Số nhóm phải từ 1–50 và sĩ số tối đa mỗi nhóm phải từ 1–100.");
     }
-    if (!targetStudents.length) return alert(className ? `Lớp ${className} chưa có hồ sơ học sinh.` : "Hãy nhập danh sách học sinh trước khi chia nhóm.");
-    if (targetStudents.length > numGroups * maxStudentsPerGroup) return alert(`Sức chứa hiện tại là ${numGroups * maxStudentsPerGroup} học sinh, chưa đủ cho lớp có ${targetStudents.length} em. Hãy tăng số nhóm hoặc sĩ số tối đa.`);
+    if (!targetStudents.length) return notify(className ? `Lớp ${className} chưa có hồ sơ học sinh.` : "Hãy nhập danh sách học sinh trước khi chia nhóm.");
+    if (targetStudents.length > numGroups * maxStudentsPerGroup) return notify(`Sức chứa hiện tại là ${numGroups * maxStudentsPerGroup} học sinh, chưa đủ cho lớp có ${targetStudents.length} em. Hãy tăng số nhóm hoặc sĩ số tối đa.`);
 
     let deadline: string | null = null;
     try { deadline = newGroupDeadline ? new Date(newGroupDeadline).toISOString() : null; }
-    catch { return alert("Thời hạn chưa hợp lệ."); }
+    catch { return notify("Thời hạn chưa hợp lệ."); }
 
     if (previewMode) {
       const assignmentId = `preview-group-${++previewGroupSequence.current}`;
@@ -916,7 +889,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
     });
     if (error || !assignmentId) {
       const detail = error?.code === "PGRST202" ? "Cần áp dụng migration 20261101000200_group_assignment_classes.sql trên Supabase." : error?.message || "Máy chủ chưa trả mã bài tập.";
-      alert("Không tạo được bài tập nhóm. Không có dữ liệu dở dang được lưu. " + detail);
+      notify("Không tạo được bài tập nhóm. Không có dữ liệu dở dang được lưu. " + detail);
       return;
     }
 
@@ -925,13 +898,17 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
     setNewGroupDeadline("");
     setNewGroupDocUrl("");
     setNewGroupRubric("");
-    alert(`Đã tạo bài tập nhóm cho ${className || "tất cả lớp"} và chia ${targetStudents.length} học sinh thành ${numGroups} nhóm.`);
+    notify(`Đã tạo bài tập nhóm cho ${className || "tất cả lớp"} và chia ${targetStudents.length} học sinh thành ${numGroups} nhóm.`);
     await fetchData();
   };
 
   const deleteGroupAssignment = async (id: string) => {
     const assignment = groupAssignments.find((item) => item.id === id);
-    if (!confirm(`Ẩn/xóa bài tập nhóm “${assignment?.title || id}”? Có thể bấm Hoàn tác để khôi phục.`)) return;
+    if (!await confirmAction({
+      title: `Ẩn/xóa bài tập nhóm “${assignment?.title || id}”?`,
+      body: "Bài tập sẽ vào Thùng rác và có thể khôi phục bằng nút Hoàn tác.",
+      confirmLabel: "Chuyển vào thùng rác",
+    })) return;
     if (previewMode) {
       setGroupAssignments((current) => current.filter((item) => item.id !== id));
       setGroupSubmissions((current) => current.filter((submission) => submission.assignment_id !== id));
@@ -940,7 +917,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       return;
     }
     const { error } = await supabase.from("group_assignments").update({ archived_at: new Date().toISOString() }).eq("id", id);
-    if (error) { alert("Không xóa được bài tập nhóm: " + error.message); return; }
+    if (error) { notify("Không xóa được bài tập nhóm: " + error.message); return; }
     setGroupAssignments((current) => current.filter((item) => item.id !== id));
     if (expandedGroupAct === id) { setExpandedGroupAct(null); setCurrentGroupMembers([]); }
     setUndoBanner({ kind: "group", label: assignment?.title || "Bài tập nhóm", payload: assignment });
@@ -954,14 +931,14 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       return;
     }
     const { error } = await supabase.from("group_assignments").update({ archived_at: null }).eq("id", backup.id);
-    if (error) { alert("Không hoàn tác được: " + error.message); return; }
+    if (error) { notify("Không hoàn tác được: " + error.message); return; }
     await fetchData();
   };
 
   // Sửa thông tin bài tập nhóm (tên, mô tả, hạn nộp, link, ma trận).
   const saveGroupEdit = async () => {
     if (!editingGroup || isSavingGroupEdit) return;
-    if (!editingGroup.title.trim()) { alert("Nhập tên bài tập nhóm."); return; }
+    if (!editingGroup.title.trim()) { notify("Nhập tên bài tập nhóm."); return; }
     setIsSavingGroupEdit(true);
     try {
       let deadline: string | null = null;
@@ -985,7 +962,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       setEditingGroup(null);
       await fetchData();
     } catch (error) {
-      alert("Không lưu được thay đổi bài nhóm: " + (error instanceof Error ? error.message : "lỗi không rõ."));
+      notify("Không lưu được thay đổi bài nhóm: " + (error instanceof Error ? error.message : "lỗi không rõ."));
     } finally {
       setIsSavingGroupEdit(false);
     }
@@ -1023,7 +1000,12 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
   };
 
   const deleteClass = async (name: string) => {
-    if (!confirm(`Xóa lớp "${name}"? Học sinh trong lớp vẫn được giữ (chỉ mất khỏi danh mục).`)) return;
+    if (!await confirmAction({
+      title: `Xóa lớp “${name}”?`,
+      body: "Học sinh trong lớp vẫn được giữ, chỉ mất khỏi danh mục lớp.",
+      confirmLabel: "Xóa lớp",
+      danger: true,
+    })) return;
     const response = await fetch(`/api/teacher/classes?name=${encodeURIComponent(name)}`, { method: "DELETE" });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Không xóa được lớp.");
@@ -1037,39 +1019,6 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
     setStudentClassFilter(className);
     setActiveTab("students"); // chuyen thang sang danh sach hoc sinh cua lop
   };
-
-  // --- ĐỔI MẬT KHẨU TÀI KHOẢN GIÁO VIÊN ---
-  const handleTeacherPasswordChange = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (isChangingTeacherPassword) return;
-    setTeacherPasswordError("");
-    setPasswordChangedSuccess(false);
-    if (teacherNewPassword !== teacherConfirmPassword) {
-      setTeacherPasswordError("Mật khẩu mới và xác nhận chưa khớp.");
-      return;
-    }
-    setIsChangingTeacherPassword(true);
-    try {
-      const response = await fetch("/api/teacher/update-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentPassword: teacherCurrentPassword, newPassword: teacherNewPassword }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Không đổi được mật khẩu.");
-      setPasswordChangedSuccess(true);
-      setTeacherCurrentPassword("");
-      setTeacherNewPassword("");
-      setTeacherConfirmPassword("");
-      alert("✅ Đã đổi mật khẩu thành công.");
-    } catch (error) {
-      setTeacherPasswordError(error instanceof Error ? error.message : "Không đổi được mật khẩu.");
-    } finally {
-      setIsChangingTeacherPassword(false);
-    }
-  };
-
-  // --- THÙNG RÁC: xem và khôi phục các bài đã xóa mềm ---
   async function openTrash() {
     setShowTrash(true);
     setIsLoadingTrash(true);
@@ -1097,18 +1046,23 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
     if (previewMode) { setShowTrash(false); return; }
     const table = kind === "quiz" ? "quizzes" : "group_assignments";
     const { error } = await supabase.from(table).update({ archived_at: null }).eq("id", id);
-    if (error) { alert("Không khôi phục được: " + error.message); return; }
+    if (error) { notify("Không khôi phục được: " + error.message); return; }
     if (kind === "quiz") setTrashQuizzes((current) => current.filter((item) => item.id !== id));
     else setTrashGroups((current) => current.filter((item) => item.id !== id));
     await fetchData();
   };
 
   const purgeTrashItem = async (kind: "quiz" | "group", id: string) => {
-    if (!confirm("Xóa VĨNH VIỄN mục này? Không thể hoàn tác sau bước này.")) return;
+    if (!await confirmAction({
+      title: "Xóa vĩnh viễn mục này?",
+      body: "Không thể hoàn tác sau bước này. Nếu chỉ muốn ẩn, hãy dùng nút Xóa ở danh sách chính để chuyển vào Thùng rác.",
+      confirmLabel: "Xóa vĩnh viễn",
+      danger: true,
+    })) return;
     if (previewMode) return;
     const table = kind === "quiz" ? "quizzes" : "group_assignments";
     const { error } = await supabase.from(table).delete().eq("id", id);
-    if (error) { alert("Không xóa vĩnh viễn được: " + error.message); return; }
+    if (error) { notify("Không xóa vĩnh viễn được: " + error.message); return; }
     if (kind === "quiz") setTrashQuizzes((current) => current.filter((item) => item.id !== id));
     else setTrashGroups((current) => current.filter((item) => item.id !== id));
   };
@@ -1147,9 +1101,9 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
         if (requestId !== groupDetailsRequestRef.current) return;
         rubricData = legacyResult.data;
         documentSchemaReady = false;
-        if (legacyResult.error) alert("Không tải được ma trận điểm nhóm: " + legacyResult.error.message);
+        if (legacyResult.error) notify("Không tải được ma trận điểm nhóm: " + legacyResult.error.message);
       } else if (rubricResult.error) {
-        alert("Không tải được ma trận điểm nhóm: " + rubricResult.error.message);
+        notify("Không tải được ma trận điểm nhóm: " + rubricResult.error.message);
       }
       setGroupRubricDocumentSchemaReady(documentSchemaReady);
       setGroupRubricText(rubricData?.rubric || "");
@@ -1171,10 +1125,10 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
 
   const renameGroup = async (group: any) => {
     const nextName = groupNameDraft.trim();
-    if (!nextName) return alert("Tên nhóm không được để trống.");
-    if (nextName.length > 60) return alert("Tên nhóm tối đa 60 ký tự.");
+    if (!nextName) return notify("Tên nhóm không được để trống.");
+    if (nextName.length > 60) return notify("Tên nhóm tối đa 60 ký tự.");
     const duplicate = currentGroupMembers.some((item) => item.id !== group.id && String(item.group_name || "").trim().toLocaleLowerCase("vi") === nextName.toLocaleLowerCase("vi"));
-    if (duplicate) return alert("Tên này đã được một nhóm khác trong bài tập sử dụng.");
+    if (duplicate) return notify("Tên này đã được một nhóm khác trong bài tập sử dụng.");
     if (previewMode) {
       const updateGroup = (item: any) => item.id === group.id ? { ...item, group_name: nextName } : item;
       setCurrentGroupMembers((current) => current.map(updateGroup));
@@ -1185,7 +1139,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       return;
     }
     const { data, error } = await supabase.from("group_assignment_groups").update({ group_name: nextName }).eq("id", group.id).select("id").single();
-    if (error || !data) return alert("Không đổi được tên nhóm: " + (error?.code === "23505" ? "Tên này đã được sử dụng trong bài tập." : error?.message || "Không tìm thấy nhóm."));
+    if (error || !data) return notify("Không đổi được tên nhóm: " + (error?.code === "23505" ? "Tên này đã được sử dụng trong bài tập." : error?.message || "Không tìm thấy nhóm."));
     setGroupSubmissions((current) => renameGroupInSubmissions(current, group.id, nextName));
     setRenamingGroupId(null);
     setGroupNameDraft("");
@@ -1211,11 +1165,15 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
     const assignment = groupAssignments.find((item) => item.id === assignId);
     const className = assignment?.class_name || "";
     const targetStudents = className ? filterStudentRoster(activeStudents, className, "") : activeStudents;
-    if (!targetStudents.length) return alert(className ? `Lớp ${className} chưa có hồ sơ học sinh.` : "Hãy nhập danh sách học sinh trước khi chia nhóm.");
-    if (targetStudents.length > numGroups * maxStudentsPerGroup) return alert(`Sức chứa hiện tại là ${numGroups * maxStudentsPerGroup} học sinh, chưa đủ cho lớp có ${targetStudents.length} em.`);
+    if (!targetStudents.length) return notify(className ? `Lớp ${className} chưa có hồ sơ học sinh.` : "Hãy nhập danh sách học sinh trước khi chia nhóm.");
+    if (targetStudents.length > numGroups * maxStudentsPerGroup) return notify(`Sức chứa hiện tại là ${numGroups * maxStudentsPerGroup} học sinh, chưa đủ cho lớp có ${targetStudents.length} em.`);
     const submittedCount = groupSubmissions.filter((submission) => submission.assignment_id === assignId).length;
-    if (submittedCount > 0) return alert("Bài nhóm đã có bài nộp nên không thể đổi thành viên. Hãy tạo bài nhóm mới nếu cần chia lại để giữ đúng lịch sử và quyền xem bài.");
-    if (!confirm(`Phân ${targetStudents.length} học sinh${className ? ` của lớp ${className}` : " của tất cả lớp"} vào ${numGroups} nhóm${isRandom ? " ngẫu nhiên" : " theo danh sách"}?`)) return;
+    if (submittedCount > 0) return notify("Bài nhóm đã có bài nộp nên không thể đổi thành viên. Hãy tạo bài nhóm mới nếu cần chia lại để giữ đúng lịch sử và quyền xem bài.");
+    if (!await confirmAction({
+      title: `Phân ${targetStudents.length} học sinh vào ${numGroups} nhóm?`,
+      body: `${className ? `Lớp ${className}` : "Tất cả lớp"} · Chia ${isRandom ? "ngẫu nhiên" : "theo danh sách"}. Nhóm cũ của bài này sẽ được thay thế.`,
+      confirmLabel: "Chia nhóm",
+    })) return;
 
     if (previewMode) {
       const ordered = isRandom ? [...targetStudents].sort(() => Math.random() - 0.5) : [...targetStudents];
@@ -1238,9 +1196,9 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       if (error) throw error;
       if (typeof data !== "number" || data !== targetStudents.length) throw new Error("Máy chủ chưa xác nhận đủ số học sinh được chia nhóm.");
       await Promise.all([fetchGroupDetails(assignId), fetchData()]);
-      alert(`Đã chia ${data} học sinh lớp ${className || "tất cả lớp"} thành ${numGroups} nhóm.`);
+      notify(`Đã chia ${data} học sinh lớp ${className || "tất cả lớp"} thành ${numGroups} nhóm.`);
     } catch (error) {
-      alert("Không chia lại được nhóm; dữ liệu cũ vẫn được giữ. " + (error instanceof Error ? error.message : "Lỗi cơ sở dữ liệu."));
+      notify("Không chia lại được nhóm; dữ liệu cũ vẫn được giữ. " + (error instanceof Error ? error.message : "Lỗi cơ sở dữ liệu."));
     } finally {
       setRegroupingAssignmentId(null);
     }
@@ -1248,9 +1206,9 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
 
   const saveGroupRubric = async (assignId: string) => {
     if (savingGroupRubricId || loadingGroupDetailsId === assignId || groupRubricAssignmentId !== assignId) return;
-    if (groupRubricText.length > 20000) return alert("Ma trận điểm tối đa 20.000 ký tự.");
+    if (groupRubricText.length > 20000) return notify("Ma trận điểm tối đa 20.000 ký tự.");
     if (groupRubricFile && !groupRubricDocumentSchemaReady) {
-      return alert("Chưa thể lưu file gốc vì thiếu migration 20261101000100_group_rubric_documents.sql. Nội dung đã trích vẫn có thể lưu; áp dụng migration rồi tải lại trước khi lưu file.");
+      return notify("Chưa thể lưu file gốc vì thiếu migration 20261101000100_group_rubric_documents.sql. Nội dung đã trích vẫn có thể lưu; áp dụng migration rồi tải lại trước khi lưu file.");
     }
     if (previewMode) {
       setGroupAssignments((current) => current.map((assignment) => assignment.id === assignId ? { ...assignment, rubric: groupRubricText } : assignment));
@@ -1291,10 +1249,10 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       } : item));
       setGroupRubricFile(null);
       setGroupRubricFileName(rubricDocumentName || "");
-      alert("Đã lưu ma trận và file gốc cho bài nhóm.");
+      notify("Đã lưu ma trận và file gốc cho bài nhóm.");
     } catch (error) {
       if (uploadedPath) await supabase.storage.from("class-work").remove([uploadedPath]);
-      alert("Không lưu được ma trận điểm: " + (error instanceof Error ? error.message : "Lỗi cơ sở dữ liệu."));
+      notify("Không lưu được ma trận điểm: " + (error instanceof Error ? error.message : "Lỗi cơ sở dữ liệu."));
     } finally {
       setSavingGroupRubricId(null);
     }
@@ -1361,7 +1319,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
   const downloadGroupRubricDocument = async (assignment: any) => {
     if (!assignment?.rubric_document_path) return;
     const { data, error } = await supabase.storage.from("class-work").download(assignment.rubric_document_path);
-    if (error || !data) return alert("Không tải được file ma trận: " + (error?.message || "File không tồn tại."));
+    if (error || !data) return notify("Không tải được file ma trận: " + (error?.message || "File không tồn tại."));
     const url = URL.createObjectURL(data);
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -1400,7 +1358,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
         fetchData();
       }
     } catch (e: any) {
-      alert("Lỗi chấm AI: " + e.message);
+      notify("Lỗi chấm AI: " + e.message);
     } finally {
       setGradingId(null);
     }
@@ -1418,7 +1376,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       return;
     }
     if (rubricFile && !rubricDocumentSchemaReady) {
-      alert("Chưa thể lưu tệp gốc vì migration 20261031002700_rubric_document_import.sql chưa được áp dụng. Nội dung ma trận chưa bị mất; hãy áp dụng migration rồi bấm Lưu ma trận lại.");
+      notify("Chưa thể lưu tệp gốc vì migration 20261031002700_rubric_document_import.sql chưa được áp dụng. Nội dung ma trận chưa bị mất; hãy áp dụng migration rồi bấm Lưu ma trận lại.");
       return;
     }
     setIsSavingRubric(true);
@@ -1465,11 +1423,11 @@ rubric_document_name: rubricFile?.name || (isCleared ? null : selectedGradingAct
       setRubricFileName("");
       setRubricImportError("");
       setRubricCleared(false);
-      alert("✅ Đã lưu ma trận và file gốc cho bài " + selectedGradingAct.id);
+      notify("✅ Đã lưu ma trận và file gốc cho bài " + selectedGradingAct.id);
       fetchData();
     } catch (error) {
       if (newUploadedPath) await supabase.storage.from("learning-resources").remove([newUploadedPath]);
-      alert(error instanceof Error ? error.message : "Không lưu được ma trận chấm điểm.");
+      notify(error instanceof Error ? error.message : "Không lưu được ma trận chấm điểm.");
     } finally {
       setIsSavingRubric(false);
     }
@@ -1508,7 +1466,7 @@ const handleRubricFileUpload = async (file: File | null) => {
     const path = activity?.rubric_document_path;
     if (!path) return;
     const { data, error } = await supabase.storage.from("learning-resources").download(path);
-    if (error || !data) { alert("Không tải được tệp ma trận: " + (error?.message || "tệp không tồn tại")); return; }
+    if (error || !data) { notify("Không tải được tệp ma trận: " + (error?.message || "tệp không tồn tại")); return; }
     const url = URL.createObjectURL(data);
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -1560,7 +1518,7 @@ const handleRubricFileUpload = async (file: File | null) => {
         fetchData();
       }
     } catch (err: any) {
-      alert("Lỗi chấm AI: " + err.message);
+      notify("Lỗi chấm AI: " + err.message);
     } finally {
       setGradingId(null);
     }
@@ -1571,7 +1529,7 @@ const handleRubricFileUpload = async (file: File | null) => {
     const feedbackElement = document.getElementById(feedbackInputId) as HTMLInputElement | null;
     const modelAnswerElement = modelAnswerInputId ? (document.getElementById(modelAnswerInputId) as HTMLTextAreaElement | null) : null;
     const score = Number(scoreElement?.value);
-    if (!Number.isFinite(score) || score < 0 || score > 10) { alert("Điểm giáo viên phải nằm trong khoảng từ 0 đến 10."); return; }
+    if (!Number.isFinite(score) || score < 0 || score > 10) { notify("Điểm giáo viên phải nằm trong khoảng từ 0 đến 10."); return; }
     const teacher_feedback = feedbackElement?.value.trim() || null;
     const teacher_model_answer = modelAnswerElement?.value.trim() || null;
     if (previewMode) {
@@ -1580,7 +1538,7 @@ const handleRubricFileUpload = async (file: File | null) => {
       return;
     }
     const { error } = await supabase.from("submissions").update({ final_score: score, teacher_feedback, teacher_model_answer, status: "graded" }).eq("id", submissionId);
-    if (error) { alert("Không lưu được điểm giáo viên: " + error.message); return; }
+    if (error) { notify("Không lưu được điểm giáo viên: " + error.message); return; }
     await fetchData();
   };
 
@@ -1588,7 +1546,7 @@ const handleRubricFileUpload = async (file: File | null) => {
     const scoreElement = document.getElementById(scoreInputId) as HTMLInputElement | null;
     const feedbackElement = document.getElementById(feedbackInputId) as HTMLInputElement | null;
     const score = Number(scoreElement?.value);
-    if (!Number.isFinite(score) || score < 0 || score > 10) { alert("Điểm giáo viên phải nằm trong khoảng từ 0 đến 10."); return; }
+    if (!Number.isFinite(score) || score < 0 || score > 10) { notify("Điểm giáo viên phải nằm trong khoảng từ 0 đến 10."); return; }
     const teacher_feedback = feedbackElement?.value.trim() || null;
     if (previewMode) {
       setGroupSubmissions((current) => current.map((submission) => submission.id === submissionId ? { ...submission, final_score: score, teacher_feedback, status: "graded" } : submission));
@@ -1596,7 +1554,7 @@ const handleRubricFileUpload = async (file: File | null) => {
       return;
     }
     const { error } = await supabase.from("group_submissions").update({ final_score: score, teacher_feedback, status: "graded" }).eq("id", submissionId);
-    if (error) { alert("Không lưu được điểm giáo viên cho nhóm: " + error.message); return; }
+    if (error) { notify("Không lưu được điểm giáo viên cho nhóm: " + error.message); return; }
     await fetchData();
   };
 
@@ -1625,15 +1583,15 @@ const handleRubricFileUpload = async (file: File | null) => {
         const data = await res.json();
         if (data.text) {
           setOcrText(data.text);
-          alert("✅ Đã nhận diện văn bản từ ảnh! Hãy bấm 'Chấm điểm bằng AI'.");
+          notify("✅ Đã nhận diện văn bản từ ảnh! Hãy bấm 'Chấm điểm bằng AI'.");
         } else {
-          alert("Lỗi OCR: " + (data.error || "Không thể đọc nội dung ảnh"));
+          notify("Lỗi OCR: " + (data.error || "Không thể đọc nội dung ảnh"));
         }
         setIsOcrProcessing(false);
       };
       reader.readAsDataURL(file);
     } catch (err: unknown) {
-      alert("Không xử lý được ảnh OCR: " + (err instanceof Error ? err.message : "Lỗi kết nối cơ sở dữ liệu."));
+      notify("Không xử lý được ảnh OCR: " + (err instanceof Error ? err.message : "Lỗi kết nối cơ sở dữ liệu."));
       setIsOcrProcessing(false);
     }
   };
@@ -1654,9 +1612,9 @@ const handleRubricFileUpload = async (file: File | null) => {
       if (!extracted.text.trim()) throw new Error("Không trích được nội dung từ tệp ma trận.");
       setOcrRubric(extracted.text);
       setOcrRubricFileName(file.name);
-      if (extracted.warning) alert(extracted.warning);
+      if (extracted.warning) notify(extracted.warning);
     } catch (err: unknown) {
-      alert("Không đọc được tệp ma trận: " + (err instanceof Error ? err.message : "tệp có thể bị hỏng hoặc sai định dạng."));
+      notify("Không đọc được tệp ma trận: " + (err instanceof Error ? err.message : "tệp có thể bị hỏng hoặc sai định dạng."));
     }
   };
 
@@ -1683,9 +1641,9 @@ const handleRubricFileUpload = async (file: File | null) => {
       if (!extracted.text.trim()) throw new Error("Không trích được nội dung từ tệp bài làm.");
       setOcrText(extracted.text);
       setOcrAnswerFileName(file.name);
-      if (extracted.warning) alert(extracted.warning);
+      if (extracted.warning) notify(extracted.warning);
     } catch (err: unknown) {
-      alert("Không đọc được tệp bài làm: " + (err instanceof Error ? err.message : "tệp có thể bị hỏng hoặc sai định dạng."));
+      notify("Không đọc được tệp bài làm: " + (err instanceof Error ? err.message : "tệp có thể bị hỏng hoặc sai định dạng."));
     } finally {
       setIsOcrProcessing(false);
     }
@@ -1693,7 +1651,7 @@ const handleRubricFileUpload = async (file: File | null) => {
 
   const executeOcrGrading = async () => {
     if (!ocrText.trim()) {
-      alert("Chưa có nội dung văn bản để chấm điểm.");
+      notify("Chưa có nội dung văn bản để chấm điểm.");
       return;
     }
     if (previewMode) {
@@ -1715,7 +1673,7 @@ const handleRubricFileUpload = async (file: File | null) => {
       const data = await res.json();
       setOcrResult(data);
     } catch (err: any) {
-      alert("Lỗi chấm điểm: " + err.message);
+      notify("Lỗi chấm điểm: " + err.message);
     } finally {
       setIsOcrProcessing(false);
     }
@@ -1723,11 +1681,11 @@ const handleRubricFileUpload = async (file: File | null) => {
 
   const saveOcrSubmissionToDB = async () => {
     if (!ocrStudentName.trim()) {
-      alert("Vui lòng chọn hoặc nhập tên học sinh để lưu bài nộp!");
+      notify("Vui lòng chọn hoặc nhập tên học sinh để lưu bài nộp!");
       return;
     }
     if (!ocrResult) {
-      alert("Vui lòng chấm điểm bài làm trước khi lưu!");
+      notify("Vui lòng chấm điểm bài làm trước khi lưu!");
       return;
     }
     if (previewMode) {
@@ -1752,15 +1710,15 @@ const handleRubricFileUpload = async (file: File | null) => {
       }]);
 
       if (!error) {
-        alert("✅ Đã lưu kết quả bài thi vào cơ sở dữ liệu thành công!");
+        notify("✅ Đã lưu kết quả bài thi vào cơ sở dữ liệu thành công!");
         setOcrText("");
         setOcrResult(null);
         fetchData();
       } else {
-        alert("Lỗi lưu DB: " + error.message);
+        notify("Lỗi lưu DB: " + error.message);
       }
     } catch (e: any) {
-      alert("Lỗi: " + e.message);
+      notify("Lỗi: " + e.message);
     } finally {
       setIsSavingOcr(false);
     }
@@ -1769,7 +1727,7 @@ const handleRubricFileUpload = async (file: File | null) => {
   // --- TẠO CÂU HỎI TRẮC NGHIỆM BẰNG AI ---
   const handleGenerateQuizWithAI = async () => {
     if (!aiQuizTopic.trim() && !aiQuizTheory.trim() && !aiQuizFile) {
-      alert("Hãy nhập chủ đề, dán nội dung lý thuyết hoặc tải file để AI biên soạn!");
+      notify("Hãy nhập chủ đề, dán nội dung lý thuyết hoặc tải file để AI biên soạn!");
       return;
     }
     if (previewMode) {
@@ -1806,19 +1764,19 @@ const handleRubricFileUpload = async (file: File | null) => {
           correct_option: q.correct_option ?? 0,
           explanation: q.explanation || "",
         })));
-        alert(`✅ AI đã biên soạn thành công ${data.questions.length} câu hỏi trắc nghiệm! Bạn có thể kiểm tra và bấm "Lưu bài trắc nghiệm".`);
+        notify(`✅ AI đã biên soạn thành công ${data.questions.length} câu hỏi trắc nghiệm! Bạn có thể kiểm tra và bấm "Lưu bài trắc nghiệm".`);
       } else {
-        alert("Không thể tạo câu hỏi: " + (data.error || "Lỗi AI"));
+        notify("Không thể tạo câu hỏi: " + (data.error || "Lỗi AI"));
       }
     } catch (err: any) {
-      alert("Lỗi kết nối AI: " + err.message);
+      notify("Lỗi kết nối AI: " + err.message);
     } finally {
       setIsGeneratingQuiz(false);
     }
   };
 
   const handleGenerateGroupWithAI = async () => {
-    if (!newGroupTitle.trim()) { alert("Hãy nhập tên bài tập nhóm trước khi nhờ AI gợi ý."); return; }
+    if (!newGroupTitle.trim()) { notify("Hãy nhập tên bài tập nhóm trước khi nhờ AI gợi ý."); return; }
     if (previewMode) {
       setNewGroupDesc(`Nhiệm vụ nhóm: tìm hiểu và thuyết trình về "${newGroupTitle}". Các nhóm chuẩn bị sản phẩm (slide hoặc poster), nêu ứng dụng thực tiễn và bảo vệ lập luận trước lớp.`);
       setNewGroupRubric("4đ nội dung kiến thức; 3đ sản phẩm/slide; 2đ thuyết trình; 1đ phối hợp nhóm.");
@@ -1841,9 +1799,9 @@ const handleRubricFileUpload = async (file: File | null) => {
       if (!res.ok) throw new Error(data.error || "Không tạo được gợi ý.");
       if (data.description) setNewGroupDesc(data.description);
       if (data.rubric) setNewGroupRubric(data.rubric);
-      alert("✅ AI đã gợi ý mô tả nhiệm vụ và ma trận điểm. Cô có thể chỉnh lại trước khi lưu.");
+      notify("✅ AI đã gợi ý mô tả nhiệm vụ và ma trận điểm. Cô có thể chỉnh lại trước khi lưu.");
     } catch (error) {
-      alert("Lỗi AI: " + (error instanceof Error ? error.message : "không xác định."));
+      notify("Lỗi AI: " + (error instanceof Error ? error.message : "không xác định."));
     } finally {
       setIsGeneratingGroupAI(false);
     }
@@ -1852,7 +1810,7 @@ const handleRubricFileUpload = async (file: File | null) => {
   // --- AI ANALYTICS & BÁO CÁO PHỔ ĐIỂM ---
   const handleRunAIAnalytics = async () => {
     if (submissions.length === 0) {
-      alert("Chưa có bài nộp nào để phân tích dữ liệu!");
+      notify("Chưa có bài nộp nào để phân tích dữ liệu!");
       return;
     }
     if (previewMode) {
@@ -1872,10 +1830,10 @@ const handleRubricFileUpload = async (file: File | null) => {
       if (data.report) {
         setAnalyticsReport(data.report);
       } else {
-        alert("Lỗi phân tích: " + (data.error || "Không có phản hồi"));
+        notify("Lỗi phân tích: " + (data.error || "Không có phản hồi"));
       }
     } catch (err: any) {
-      alert("Lỗi kết nối AI Analytics: " + err.message);
+      notify("Lỗi kết nối AI Analytics: " + err.message);
     } finally {
       setIsAnalyzingClass(false);
     }
@@ -1886,14 +1844,18 @@ const handleRubricFileUpload = async (file: File | null) => {
     e.preventDefault();
     if (isAddingStudent) return;
     // Mục 3: chặn chữ số và ký tự đặc biệt trong họ tên.
-    if (containsDigit(newStudentName)) { alert("Họ tên học sinh không được chứa chữ số."); return; }
-    if (hasInvalidNameCharacters(newStudentName.trim())) { alert("Họ tên chỉ được chứa chữ cái, khoảng trắng, dấu nháy đơn, dấu chấm hoặc gạch nối."); return; }
+    if (containsDigit(newStudentName)) { notify("Họ tên học sinh không được chứa chữ số."); return; }
+    if (hasInvalidNameCharacters(newStudentName.trim())) { notify("Họ tên chỉ được chứa chữ cái, khoảng trắng, dấu nháy đơn, dấu chấm hoặc gạch nối."); return; }
     const formattedName = formatVietnameseName(newStudentName);
     const className = studentClassName.normalize("NFC").trim();
-    if (!className || className.length > 40) { alert("Tên lớp cần dài từ 1 đến 40 ký tự."); return; }
-    if (formattedName.length < 3 || formattedName.length > 120) { alert("Họ tên học sinh cần dài từ 3 đến 120 ký tự."); return; }
+    if (!className || className.length > 40) { notify("Tên lớp cần dài từ 1 đến 40 ký tự."); return; }
+    if (formattedName.length < 3 || formattedName.length > 120) { notify("Họ tên học sinh cần dài từ 3 đến 120 ký tự."); return; }
     const exists = hasStudentInClass(students, formattedName, className);
-    if (exists && !confirm(`Lớp ${className} đã có hồ sơ tên "${formattedName}". Nếu đây là hai học sinh khác nhau, tiếp tục?`)) return;
+    if (exists && !await confirmAction({
+      title: `Lớp ${className} đã có hồ sơ tên “${formattedName}”`,
+      body: "Nếu đây là hai học sinh khác nhau, hãy tiếp tục để tạo hồ sơ riêng. Hệ thống luôn giữ mã hồ sơ riêng cho từng em.",
+      confirmLabel: "Đúng, là học sinh khác",
+    })) return;
 
     if (previewMode) {
       const student = { id: `preview-student-${Date.now()}`, full_name: formattedName, class_name: className };
@@ -1918,7 +1880,7 @@ const handleRubricFileUpload = async (file: File | null) => {
       setStudentAccountError("");
       setNewStudentName(""); setNewStudentBirthDate("");
     } catch (error: unknown) {
-      alert("Không tạo được học sinh và tài khoản: " + (error instanceof Error ? error.message : "Lỗi kết nối máy chủ."));
+      notify("Không tạo được học sinh và tài khoản: " + (error instanceof Error ? error.message : "Lỗi kết nối máy chủ."));
     } finally { setIsAddingStudent(false); }
   };
   // Hàm trích xuất và chuẩn hóa danh sách tên từ mảng chuỗi
@@ -1961,8 +1923,8 @@ const handleRubricFileUpload = async (file: File | null) => {
     if (!file) return;
 
     const extension = file.name.toLowerCase().split(".").pop();
-    if (!extension || !["xlsx", "csv", "txt"].includes(extension)) { alert("Chỉ hỗ trợ tệp .xlsx, .csv hoặc .txt."); e.target.value = ""; return; }
-    if (file.size > 10 * 1024 * 1024) { alert("Tệp danh sách không được vượt quá 10 MB."); e.target.value = ""; return; }
+    if (!extension || !["xlsx", "csv", "txt"].includes(extension)) { notify("Chỉ hỗ trợ tệp .xlsx, .csv hoặc .txt."); e.target.value = ""; return; }
+    if (file.size > 10 * 1024 * 1024) { notify("Tệp danh sách không được vượt quá 10 MB."); e.target.value = ""; return; }
     const isExcel = extension === "xlsx";
     if (isExcel) {
       try {
@@ -1992,16 +1954,16 @@ const handleRubricFileUpload = async (file: File | null) => {
         const sortedRows = processAndSortNameRows(parsedRows);
         setImportPreviewCodes(sortedRows.map((row) => row.studentCode));
         const sortedList = sortedRows.map((row) => row.fullName);
-        if (sortedList.length === 0) { alert("Không tìm thấy danh sách tên học sinh hợp lệ trong tệp Excel này!"); return; }
+        if (sortedList.length === 0) { notify("Không tìm thấy danh sách tên học sinh hợp lệ trong tệp Excel này!"); return; }
         setImportPreviewNames(sortedList);
         setShowImportModal(true);
       } catch (err) {
-        alert("Lỗi đọc tệp Excel: " + (err instanceof Error ? err.message : "Tệp không hợp lệ."));
+        notify("Lỗi đọc tệp Excel: " + (err instanceof Error ? err.message : "Tệp không hợp lệ."));
       }
     } else {
       // File văn bản txt/csv
       const reader = new FileReader();
-      reader.onerror = () => alert("Không đọc được tệp văn bản. Hãy thử lưu lại dưới dạng UTF-8.");
+      reader.onerror = () => notify("Không đọc được tệp văn bản. Hãy thử lưu lại dưới dạng UTF-8.");
       reader.onload = (evt) => {
         try {
           const text = evt.target?.result as string;
@@ -2010,13 +1972,13 @@ const handleRubricFileUpload = async (file: File | null) => {
           setImportPreviewCodes(sortedRows.map((row) => row.studentCode));
           const sortedList = sortedRows.map((row) => row.fullName);
           if (sortedList.length === 0) {
-            alert("Không tìm thấy danh sách tên học sinh hợp lệ trong tệp văn bản này!");
+            notify("Không tìm thấy danh sách tên học sinh hợp lệ trong tệp văn bản này!");
             return;
           }
           setImportPreviewNames(sortedList);
           setShowImportModal(true);
         } catch (err: any) {
-          alert("Lỗi đọc tệp văn bản: " + err.message);
+          notify("Lỗi đọc tệp văn bản: " + err.message);
         }
       };
       reader.readAsText(file);
@@ -2029,13 +1991,13 @@ const handleRubricFileUpload = async (file: File | null) => {
   // Xử lý khi paste văn bản danh sách
   const handleProcessPastedText = () => {
     if (!pasteNamesText.trim()) {
-      alert("Vui lòng dán danh sách tên học sinh vào ô văn bản!");
+      notify("Vui lòng dán danh sách tên học sinh vào ô văn bản!");
       return;
     }
     const lines = pasteNamesText.split(/\r?\n/);
     const sortedList = processAndSortNames(lines);
     if (sortedList.length === 0) {
-      alert("Không nhận diện được tên học sinh hợp lệ trong đoạn văn bản đã dán!");
+      notify("Không nhận diện được tên học sinh hợp lệ trong đoạn văn bản đã dán!");
       return;
     }
     setImportPreviewNames(sortedList);
@@ -2047,10 +2009,14 @@ const handleRubricFileUpload = async (file: File | null) => {
   const confirmSaveImportedStudents = async () => {
     if (importPreviewNames.length === 0) return;
     const className = studentClassName.normalize("NFC").trim();
-    if (!className || className.length > 40) { alert("Tên lớp cần dài từ 1 đến 40 ký tự."); return; }
+    if (!className || className.length > 40) { notify("Tên lớp cần dài từ 1 đến 40 ký tự."); return; }
     if (previewMode) {
       const duplicateNames = importPreviewNames.filter((name) => hasStudentInClass(students, name, className));
-      if (duplicateNames.length && !confirm(`${duplicateNames.length} tên đã có hồ sơ trong lớp ${className}. Tạo hồ sơ riêng cho các em này?`)) return;
+      if (duplicateNames.length && !await confirmAction({
+        title: `${duplicateNames.length} tên đã có hồ sơ trong lớp ${className}`,
+        body: "Tạo hồ sơ riêng cho các em này? Hãy tiếp tục nếu đây là học sinh khác trùng tên.",
+        confirmLabel: "Tạo hồ sơ riêng",
+      })) return;
       const incoming = importPreviewNames.map((full_name, index) => ({ id: `preview-import-${Date.now()}-${index}`, full_name, class_name: className }));
       setStudents((current) => [...current, ...incoming].sort(sortVietnameseNames));
       setShowImportModal(false); setImportPreviewNames([]); setImportPreviewCodes([]); setPasteNamesText("");
@@ -2058,8 +2024,12 @@ const handleRubricFileUpload = async (file: File | null) => {
       return;
     }
     const duplicateNames = importPreviewNames.filter((name) => hasStudentInClass(students, name, className));
-    if (duplicateNames.length && !confirm(`${duplicateNames.length} tên đã có hồ sơ trong lớp ${className}. Nếu là học sinh khác nhau, hãy tiếp tục tạo tài khoản riêng?`)) return;
-    if (importPreviewNames.length > 500) { alert("Mỗi lượt tối đa 500 học sinh."); return; }
+    if (duplicateNames.length && !await confirmAction({
+      title: `${duplicateNames.length} tên đã có hồ sơ trong lớp ${className}`,
+      body: "Nếu là học sinh khác nhau, hãy tiếp tục tạo tài khoản riêng cho các em.",
+      confirmLabel: "Tiếp tục cấp tài khoản",
+    })) return;
+    if (importPreviewNames.length > 500) { notify("Mỗi lượt tối đa 500 học sinh."); return; }
 
     setIsSavingStudents(true);
     try {
@@ -2114,17 +2084,17 @@ const handleRubricFileUpload = async (file: File | null) => {
       setShowImportModal(false); setImportPreviewNames([]); setImportPreviewCodes([]); setPasteNamesText("");
       if (failed.length || importFatalError) {
         const summary = failed.slice(0, 8).map((row) => `Dòng ${row.index + 1}: ${row.error || "lỗi không xác định"}`).join("\n");
-        alert(`Đã tạo ${successful.length}/${allResults.length} tài khoản. ${failed.length} dòng lỗi.${importFatalError ? `\n${importFatalError}` : ""}${summary ? `\n${summary}` : ""}${failed.length > 8 ? "\n…" : ""}`);
-      } else if (!successful.length) alert("Không có tài khoản nào được tạo.");
+        notify(`Đã tạo ${successful.length}/${allResults.length} tài khoản. ${failed.length} dòng lỗi.${importFatalError ? `\n${importFatalError}` : ""}${summary ? `\n${summary}` : ""}${failed.length > 8 ? "\n…" : ""}`);
+      } else if (!successful.length) notify("Không có tài khoản nào được tạo.");
     } catch (error: unknown) {
-      alert("Lỗi nhập danh sách: " + (error instanceof Error ? error.message : "Lỗi kết nối máy chủ."));
+      notify("Lỗi nhập danh sách: " + (error instanceof Error ? error.message : "Lỗi kết nối máy chủ."));
     } finally { setIsSavingStudents(false); }
   };
   // Mục 5: xuất Excel toàn bộ danh sách tài khoản để giáo viên gửi về lớp.
   // Chỉ xuất username; với mật khẩu, nếu học sinh đã đổi thì ghi rõ "Đã đổi mật khẩu"
   // thay vì để lộ mật khẩu (bảo mật). Mật khẩu tạm đã tạo xem được ở phiên cấp tài khoản.
   const exportStudentAccountsExcel = async (roster: any[]) => {
-    if (!roster.length) { alert("Chưa có học sinh để xuất."); return; }
+    if (!roster.length) { notify("Chưa có học sinh để xuất."); return; }
     try {
       const workbook = new ExcelJS.Workbook();
       workbook.creator = "VatLy11";
@@ -2165,7 +2135,7 @@ const handleRubricFileUpload = async (file: File | null) => {
       link.click();
       URL.revokeObjectURL(url);
     } catch (error) {
-      alert("Không xuất được file Excel: " + (error instanceof Error ? error.message : "lỗi không xác định."));
+      notify("Không xuất được file Excel: " + (error instanceof Error ? error.message : "lỗi không xác định."));
     }
   };
 
@@ -2181,16 +2151,20 @@ const handleRubricFileUpload = async (file: File | null) => {
       return;
     }
     if (studentArchiveSchemaMissing) {
-      alert("Cần áp dụng migration 20261103000200_student_archive.sql trước khi lưu trữ hoặc khôi phục học sinh.");
+      notify("Cần áp dụng migration 20261103000200_student_archive.sql trước khi lưu trữ hoặc khôi phục học sinh.");
       return;
     }
-    const action = restoring ? "khôi phục" : "lưu trữ";
-    const detail = restoring
-      ? "Khôi phục " + student.full_name + " vào danh sách lớp? Hồ sơ này cần được cấp tài khoản mới trước khi học sinh đăng nhập."
-      : "Lưu trữ " + student.full_name + "? Tài khoản sẽ bị khóa; bài nộp, điểm và lịch sử nhóm vẫn được giữ.";
-    if (!confirm(detail)) return;
+    if (!await confirmAction({
+      title: restoring ? `Khôi phục ${student.full_name}?` : `Lưu trữ ${student.full_name}?`,
+      body: restoring
+        ? "Hồ sơ được đưa lại vào danh sách lớp. Cần cấp tài khoản mới trước khi học sinh đăng nhập."
+        : "Tài khoản sẽ bị khóa; bài nộp, điểm và lịch sử nhóm vẫn được giữ nguyên.",
+      confirmLabel: restoring ? "Khôi phục" : "Lưu trữ",
+      danger: !restoring,
+    })) return;
 
     setStudentArchiveBusyId(id);
+    const action = restoring ? "khôi phục" : "lưu trữ";
     try {
       const response = await fetch("/api/teacher/students/" + encodeURIComponent(id), { method: restoring ? "PATCH" : "DELETE" });
       const result = await response.json();
@@ -2198,11 +2172,11 @@ const handleRubricFileUpload = async (file: File | null) => {
       setStudents((current) => current.map((item) => item.id === id
         ? { ...item, is_active: restoring, auth_user_id: restoring ? item.auth_user_id : null }
         : item));
-      alert(restoring
+      notify(restoring
         ? "Đã khôi phục hồ sơ. Hãy cấp tài khoản mới nếu học sinh cần đăng nhập."
         : "Đã lưu trữ học sinh và khóa tài khoản. Bài nộp, điểm và lịch sử vẫn được giữ.");
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Không thể " + action + " học sinh.");
+      notify(error instanceof Error ? error.message : "Không thể " + action + " học sinh.");
     } finally {
       setStudentArchiveBusyId(null);
     }
@@ -2216,16 +2190,21 @@ const handleRubricFileUpload = async (file: File | null) => {
       setPreviewNotice("Đã xóa hẳn thử " + student.full_name + " trong danh sách lớp mẫu.");
       return;
     }
-    if (!confirm("XÓA HẲN " + student.full_name + "? Toàn bộ hồ sơ, điểm, bài nộp, nhóm và tin nhắn sẽ bị mất. Dùng \"Lưu trữ\" nếu muốn giữ lịch sử.")) return;
+    if (!await confirmAction({
+      title: `Xóa hẳn ${student.full_name}?`,
+      body: "Toàn bộ hồ sơ, điểm, bài nộp, nhóm và tin nhắn sẽ bị mất và không thể khôi phục. Dùng “Lưu trữ” nếu muốn giữ lịch sử.",
+      confirmLabel: "Xóa hẳn",
+      danger: true,
+    })) return;
     setStudentArchiveBusyId(id);
     try {
       const response = await fetch("/api/teacher/students/" + encodeURIComponent(id) + "?hard=true", { method: "DELETE" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Không xóa được học sinh.");
       setStudents((current) => current.filter((item) => item.id !== id));
-      alert("Đã xóa hẳn " + student.full_name + " khỏi danh sách.");
+      notify("Đã xóa hẳn " + student.full_name + " khỏi danh sách.");
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Không xóa được học sinh.");
+      notify(error instanceof Error ? error.message : "Không xóa được học sinh.");
     } finally {
       setStudentArchiveBusyId(null);
     }
@@ -2237,10 +2216,11 @@ const handleRubricFileUpload = async (file: File | null) => {
       setPreviewNotice("Cần áp dụng migration tài khoản mới trước khi đổi tên đăng nhập.");
       return;
     }
-    const confirmed = confirm(
-      `Đặt lại tên đăng nhập của ${student.full_name} theo họ tên hiện tại? ` +
-      `Tên đăng nhập cũ (${student.username || "chưa có"}) sẽ không dùng được nữa.`,
-    );
+    const confirmed = await confirmAction({
+      title: `Đặt lại tên đăng nhập của ${student.full_name}?`,
+      body: `Tên đăng nhập sẽ được tạo lại theo họ tên hiện tại. Tên cũ (${student.username || "chưa có"}) sẽ không dùng được nữa; mật khẩu không đổi.`,
+      confirmLabel: "Đặt lại tên đăng nhập",
+    });
     if (!confirmed) return;
     setStudentArchiveBusyId(student.id);
     try {
@@ -2301,9 +2281,9 @@ const handleRubricFileUpload = async (file: File | null) => {
   };
   // --- TRẮC NGHIỆM & CHAT ---
   const createQuiz = async () => {
-    if (!quizTitle.trim()) return alert("Nhập tên bài trắc nghiệm!");
+    if (!quizTitle.trim()) return notify("Nhập tên bài trắc nghiệm!");
     const validQuestions = newQs.filter((question) => question.question.trim() && question.options.every((option) => option.trim()));
-    if (!validQuestions.length) return alert("Cần ít nhất một câu hỏi có đủ bốn lựa chọn.");
+    if (!validQuestions.length) return notify("Cần ít nhất một câu hỏi có đủ bốn lựa chọn.");
 
     if (previewMode) {
       setQuizzes((current) => [...current, { id: `preview-quiz-${Date.now()}`, title: quizTitle.trim(), activity_id: quizActivity, time_limit: quizTime, question_count: validQuestions.length }]);
@@ -2315,7 +2295,7 @@ const handleRubricFileUpload = async (file: File | null) => {
     const { data: quiz, error: quizError } = await supabase.from('quizzes')
       .insert({ activity_id: quizActivity, title: quizTitle.trim(), time_limit: quizTime })
       .select('id').single();
-    if (quizError || !quiz) return alert("Không tạo được bài trắc nghiệm: " + (quizError?.message || "lỗi không rõ"));
+    if (quizError || !quiz) return notify("Không tạo được bài trắc nghiệm: " + (quizError?.message || "lỗi không rõ"));
 
     for (const question of validQuestions) {
       const { data: savedQuestion, error: questionError } = await supabase.from('quiz_questions')
@@ -2323,7 +2303,7 @@ const handleRubricFileUpload = async (file: File | null) => {
         .select('id').single();
       if (questionError || !savedQuestion) {
         await supabase.from('quizzes').delete().eq('id', quiz.id);
-        return alert("Không lưu được câu hỏi: " + (questionError?.message || "lỗi không rõ"));
+        return notify("Không lưu được câu hỏi: " + (questionError?.message || "lỗi không rõ"));
       }
       const { error: keyError } = await supabase.from('quiz_question_keys').insert({
         question_id: savedQuestion.id,
@@ -2332,11 +2312,11 @@ const handleRubricFileUpload = async (file: File | null) => {
       });
       if (keyError) {
         await supabase.from('quizzes').delete().eq('id', quiz.id);
-        return alert("Không lưu được đáp án bảo mật: " + keyError.message);
+        return notify("Không lưu được đáp án bảo mật: " + keyError.message);
       }
     }
 
-    alert("✅ Tạo bài trắc nghiệm thành công!");
+    notify("✅ Tạo bài trắc nghiệm thành công!");
     setQuizTitle("");
     setNewQs([{ question: "", image_url: "", options: ["", "", "", ""], correct_option: 0, explanation: "" }]);
     fetchData();
@@ -2367,15 +2347,15 @@ const handleRubricFileUpload = async (file: File | null) => {
       });
       setEditingQuiz({ ...quiz, questions: questions.length ? questions : [{ question: "", image_url: "", options: ["", "", "", ""], correct_option: 0, explanation: "" }] });
     } catch (error) {
-      alert("Không tải được câu hỏi của bài trắc nghiệm: " + (error instanceof Error ? error.message : "lỗi không rõ."));
+      notify("Không tải được câu hỏi của bài trắc nghiệm: " + (error instanceof Error ? error.message : "lỗi không rõ."));
     }
   };
 
   const saveQuizEdit = async () => {
     if (!editingQuiz || isSavingQuizEdit) return;
     const validQuestions = (editingQuiz.questions || []).filter((question: any) => question.question.trim() && question.options.every((option: string) => option.trim()));
-    if (!validQuestions.length) { alert("Cần ít nhất một câu hỏi có đủ bốn lựa chọn."); return; }
-    if (!editingQuiz.title.trim()) { alert("Nhập tiêu đề bài trắc nghiệm."); return; }
+    if (!validQuestions.length) { notify("Cần ít nhất một câu hỏi có đủ bốn lựa chọn."); return; }
+    if (!editingQuiz.title.trim()) { notify("Nhập tiêu đề bài trắc nghiệm."); return; }
     setIsSavingQuizEdit(true);
     try {
       if (previewMode) {
@@ -2400,14 +2380,18 @@ const handleRubricFileUpload = async (file: File | null) => {
       setEditingQuiz(null);
       await fetchData();
     } catch (error) {
-      alert("Không lưu được thay đổi: " + (error instanceof Error ? error.message : "lỗi không rõ."));
+      notify("Không lưu được thay đổi: " + (error instanceof Error ? error.message : "lỗi không rõ."));
     } finally {
       setIsSavingQuizEdit(false);
     }
   };
 
   const deleteQuiz = async (quiz: any) => {
-    if (!confirm(`Ẩn/xóa bài trắc nghiệm “${quiz.title}”? Có thể bấm Hoàn tác để khôi phục.`)) return;
+    if (!await confirmAction({
+      title: `Ẩn/xóa bài trắc nghiệm “${quiz.title}”?`,
+      body: "Bài trắc nghiệm sẽ vào Thùng rác; kết quả làm bài của học sinh vẫn được giữ và có thể hoàn tác.",
+      confirmLabel: "Chuyển vào thùng rác",
+    })) return;
     if (previewMode) {
       setQuizzes((current) => current.filter((item) => item.id !== quiz.id));
       setUndoBanner({ kind: "quiz", label: quiz.title, payload: quiz });
@@ -2415,7 +2399,7 @@ const handleRubricFileUpload = async (file: File | null) => {
     }
     const previous = quizzes.find((item) => item.id === quiz.id) || quiz;
     const { error } = await supabase.from("quizzes").update({ archived_at: new Date().toISOString() }).eq("id", quiz.id);
-    if (error) { alert("Không xóa được bài trắc nghiệm: " + error.message); return; }
+    if (error) { notify("Không xóa được bài trắc nghiệm: " + error.message); return; }
     setQuizzes((current) => current.filter((item) => item.id !== quiz.id));
     setUndoBanner({ kind: "quiz", label: quiz.title, payload: previous });
   };
@@ -2428,496 +2412,33 @@ const handleRubricFileUpload = async (file: File | null) => {
       return;
     }
     const { error } = await supabase.from("quizzes").update({ archived_at: null }).eq("id", backup.id);
-    if (error) { alert("Không hoàn tác được: " + error.message); return; }
+    if (error) { notify("Không hoàn tác được: " + error.message); return; }
     await fetchData();
   };
-
   const exportExcelReport = async () => {
     if (isExportingReport) return;
     setIsExportingReport(true);
     setReportExportError("");
     setReportExportSuccess("");
     try {
-    let reportStudents: any[] = students;
-    let reportActivities: any[] = activities;
-    let reportGradingGuides: any[] = [];
-    let reportSubmissions: any[] = submissions;
-    let reportEvidence: any[] = [];
-    let reportQuizResults: any[] = [];
-    let reportGroupAssignments: any[] = groupAssignments;
-    let reportGroups: any[] = [];
-    let reportGroupSubmissions: any[] = groupSubmissions;
-
-    if (!previewMode) {
-      [reportStudents, reportActivities, reportGradingGuides, reportSubmissions, reportEvidence, reportQuizResults, reportGroupAssignments, reportGroups, reportGroupSubmissions] = await Promise.all([
-        readAllReportRows((from, to) => supabase.from("students").select("*").order("id").range(from, to), "Danh sách học sinh"),
-        readAllReportRows((from, to) => supabase.from("activities").select("*").order("id").range(from, to), "Danh sách bài học"),
-        readAllActivityRubricRows(),
-        readAllReportRows((from, to) => supabase.from("submissions").select("*").order("id").range(from, to), "Bài nộp cá nhân"),
-        readAllReportRows((from, to) => supabase.from("activity_evidence").select("id,student_id,activity_id,evidence,score,score_max,completed_at,created_at,updated_at,ai_score,ai_feedback,ai_strengths,ai_weaknesses,teacher_score,teacher_feedback,graded_at,students(full_name,class_name)").order("id").range(from, to), "Sổ tay hoạt động"),
-        readAllReportRows((from, to) => supabase.from("quiz_submissions").select("id,quiz_id,student_id,score,created_at,time_spent_seconds,students(full_name,class_name),quizzes(title,activity_id)").order("id").range(from, to), "Kết quả trắc nghiệm"),
-        readAllReportRows((from, to) => supabase.from("group_assignments").select("*").order("id").range(from, to), "Bài tập nhóm"),
-        readAllReportRows((from, to) => supabase.from("group_assignment_groups").select("id,assignment_id,group_number,group_name,group_assignment_members(id,student_id,students(full_name,class_name))").order("id").range(from, to), "Phân nhóm"),
-        readAllReportRows((from, to) => supabase.from("group_submissions").select("*").order("id").range(from, to), "Bài nộp nhóm"),
-      ]);
-    }
-
-    // Đề xuất bổ sung: lọc báo cáo theo lớp nếu giáo viên chọn.
-    if (reportClassFilter) {
-      const wanted = reportClassFilter.normalize("NFC").trim().toLocaleLowerCase("vi");
-      reportStudents = reportStudents.filter((student: any) => String(student.class_name ?? "").normalize("NFC").trim().toLocaleLowerCase("vi") === wanted);
-      const allowedStudentIds = new Set(reportStudents.map((student: any) => String(student.id)));
-      reportSubmissions = reportSubmissions.filter((row: any) => allowedStudentIds.has(String(row.student_id)));
-      reportEvidence = reportEvidence.filter((row: any) => allowedStudentIds.has(String(row.student_id)));
-      reportQuizResults = reportQuizResults.filter((row: any) => allowedStudentIds.has(String(row.student_id)));
-      reportGroups = reportGroups.filter((group: any) => (group.group_assignment_members || []).some((member: any) => allowedStudentIds.has(String(member.student_id))));
-      const allowedGroupIds = new Set(reportGroups.map((group: any) => String(group.id)));
-      reportGroupSubmissions = reportGroupSubmissions.filter((row: any) => allowedGroupIds.has(String(row.group_id)));
-    }
-
-    const workbook = new ExcelJS.Workbook();
-    const generatedAt = new Date();
-    workbook.creator = "Vật lí";
-    workbook.created = generatedAt;
-    workbook.modified = generatedAt;
-
-    const navy = "17365D";
-    const blue = "2563EB";
-    const paleBlue = "DBEAFE";
-    const paleGreen = "DCFCE7";
-    const paleAmber = "FEF3C7";
-    const paleRose = "FEE2E2";
-    const white = "FFFFFF";
-    const longContentChunks: Array<{ source: string; recordId: string; field: string; part: number; total: number; content: string }> = [];
-    const formulaSafe = (value: unknown) => {
-      if (typeof value !== "string") return value ?? "";
-      return /^[=+\-@]/.test(value) ? `'${value}` : value;
-    };
-    const cellText = (value: unknown, source: string, recordId: unknown, field: string, maxLength = 30_000) => {
-      const text = typeof value === "string" ? value : value && typeof value === "object" ? JSON.stringify(value) || String(value) : String(value ?? "");
-      if (text.length <= maxLength) return formulaSafe(text);
-      const parts = splitExcelCellText(text, maxLength);
-      const id = String(recordId ?? "");
-      parts.forEach((content, index) => longContentChunks.push({ source, recordId: id, field, part: index + 1, total: parts.length, content }));
-      return formulaSafe(`Nội dung dài: sheet "Nội dung dài" · ${source} · ${id} · ${field} (${parts.length} phần)`);
-    };
-    const activityById = new Map(reportActivities.map((activity: any) => [String(activity.id), activity]));
-    const studentById = new Map(reportStudents.map((student: any) => [String(student.id), student]));
-    const groupAssignmentById = new Map(reportGroupAssignments.map((assignment: any) => [String(assignment.id), assignment]));
-    const activityTitle = (activityId: number) => activityById.get(String(activityId))?.title || `Hoạt động ${activityId}`;
-    const scoreText = (score: unknown) => score === null || score === undefined || score === "" ? null : Number.isFinite(Number(score)) ? Number(score) : null;
-    const aiScoreText = (score: unknown) => {
-      const value = scoreText(score);
-      return value === -1 ? null : value;
-    };
-    const approvedScore = (submission: any) => scoreText(submission.final_score);
-    const reviewStatus = (submission: any, officialScore = submission.final_score) => scoreText(officialScore) !== null ? "Đã duyệt điểm giáo viên" : aiScoreText(submission.ai_score) !== null ? "Có gợi ý AI · chờ giáo viên duyệt" : submission.status === "pending" ? "Chờ giáo viên xem" : submission.completed_at ? "Đã nộp · chờ giáo viên xem" : submission.evidence !== undefined ? "Đang lưu tiến độ" : String(submission.status || "Chưa rõ");
-    const classNameOf = (student: any) => student.class_name || "Chưa xếp lớp";
-    const byKey = <T,>(rows: T[], keyOf: (row: T) => unknown) => {
-      const result = new Map<string, T[]>();
-      rows.forEach((row) => {
-        const key = keyOf(row);
-        if (key === null || key === undefined) return;
-        const normalized = String(key);
-        const values = result.get(normalized) || [];
-        values.push(row);
-        result.set(normalized, values);
+      const result = await exportClassReport({
+        previewMode,
+        students,
+        activities,
+        submissions,
+        groupAssignments,
+        groupSubmissions,
+        reportClassFilter,
       });
-      return result;
-    };
-    const submissionsByStudent = byKey(reportSubmissions, (record: any) => record.student_id);
-    const evidenceByStudent = byKey(reportEvidence, (record: any) => record.student_id);
-    const quizResultsByStudent = byKey(reportQuizResults, (record: any) => record.student_id);
-    const submissionsByActivity = byKey(reportSubmissions, (record: any) => record.activity_id);
-    const evidenceByActivity = byKey(reportEvidence, (record: any) => record.activity_id);
-    const groupSubmissionsByAssignment = byKey(reportGroupSubmissions, (record: any) => record.assignment_id);
-    const quizzesByActivity = byKey(reportQuizResults, (record: any) => {
-      const quiz = Array.isArray(record.quizzes) ? record.quizzes[0] : record.quizzes;
-      return quiz?.activity_id;
-    });
-    const groupCounts = new Map<string, number>();
-    const groupsByAssignment = new Map<string, any[]>();
-    const groupsById = new Map<string, any>();
-    const groupSubmissionsByGroup = byKey(reportGroupSubmissions, (record: any) => record.group_id);
-    reportGroups.forEach((group: any) => {
-      const list = groupsByAssignment.get(group.assignment_id) || [];
-      list.push(group);
-      groupsByAssignment.set(group.assignment_id, list);
-      groupsById.set(group.id, group);
-    });
-    groupsByAssignment.forEach((groups, assignmentId) => groupCounts.set(String(assignmentId), groups.length));
-    const groupSubmissionsByStudent = new Map<string, any[]>();
-    reportGroups.forEach((group: any) => {
-      const members = Array.isArray(group.group_assignment_members) ? group.group_assignment_members : [];
-      const submissionsForGroup = groupSubmissionsByGroup.get(String(group.id)) || [];
-      members.forEach((member: any) => {
-        const key = String(member.student_id);
-        const existing = groupSubmissionsByStudent.get(key) || [];
-        existing.push(...submissionsForGroup);
-        groupSubmissionsByStudent.set(key, existing);
-      });
-    });
-
-    const styleSheet = (sheet: ExcelJS.Worksheet, title: string, subtitle: string, headers: string[], widths: number[]) => {
-      sheet.views = [{ state: "frozen", ySplit: 4 }];
-      sheet.properties.defaultRowHeight = 19;
-      sheet.mergeCells(1, 1, 1, headers.length);
-      const titleCell = sheet.getCell(1, 1);
-      titleCell.value = title;
-      titleCell.font = { name: "Aptos", size: 16, bold: true, color: { argb: white } };
-      titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: navy } };
-      titleCell.alignment = { horizontal: "left", vertical: "middle" };
-      sheet.getRow(1).height = 28;
-      sheet.mergeCells(2, 1, 2, headers.length);
-      const subtitleCell = sheet.getCell(2, 1);
-      subtitleCell.value = subtitle;
-      subtitleCell.font = { name: "Aptos", size: 10, italic: true, color: { argb: "475569" } };
-      subtitleCell.alignment = { vertical: "middle" };
-      sheet.getRow(2).height = 22;
-      sheet.getRow(4).values = headers;
-      sheet.getRow(4).height = 24;
-      sheet.getRow(4).eachCell((cell) => {
-        cell.font = { name: "Aptos", size: 10, bold: true, color: { argb: white } };
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: blue } };
-        cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-        cell.border = { bottom: { style: "thin", color: { argb: white } } };
-      });
-      widths.forEach((width, index) => { sheet.getColumn(index + 1).width = width; });
-    };
-    const styleDataRows = (sheet: ExcelJS.Worksheet, scoreColumns: number[] = [], dateColumns: number[] = []) => {
-      const finalRow = sheet.rowCount;
-      if (finalRow >= 5) sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: finalRow, column: Math.max(1, sheet.columnCount) } };
-      for (let rowNumber = 5; rowNumber <= finalRow; rowNumber += 1) {
-        const row = sheet.getRow(rowNumber);
-        row.eachCell((cell, columnNumber) => {
-          cell.font = { name: "Aptos", size: 10, color: { argb: "0F172A" } };
-          cell.alignment = { vertical: "top", wrapText: columnNumber > 7 };
-          cell.border = { bottom: { style: "hair", color: { argb: "CBD5E1" } } };
-          if (rowNumber % 2 === 0) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "F8FAFC" } };
-        });
-        scoreColumns.forEach((column) => {
-          const score = scoreText(row.getCell(column).value);
-          if (score === null) return;
-          const cell = row.getCell(column);
-          cell.numFmt = "0.0";
-          cell.alignment = { horizontal: "center", vertical: "top" };
-          cell.font = { name: "Aptos", size: 10, bold: true, color: { argb: score >= 8 ? "166534" : score >= 5 ? "92400E" : "B91C1C" } };
-          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: score >= 8 ? paleGreen : score >= 5 ? paleAmber : paleRose } };
-        });
-        dateColumns.forEach((column) => {
-          const cell = row.getCell(column);
-          if (cell.value instanceof Date) cell.numFmt = "dd/mm/yyyy hh:mm";
-        });
-      }
-    };
-
-    const officialScores = [
-      ...reportSubmissions.map((submission: any) => submission.final_score),
-      ...reportEvidence.map((record: any) => record.teacher_score),
-      ...reportGroupSubmissions.map((submission: any) => submission.final_score),
-    ].map(scoreText).filter((score): score is number => score !== null);
-    const average = officialScores.length ? officialScores.reduce((total, score) => total + score, 0) / officialScores.length : null;
-    const aiSuggestionCount = [reportSubmissions, reportEvidence, reportGroupSubmissions].flat().filter((record: any) => aiScoreText(record.ai_score) !== null).length;
-    const awaitingTeacherReview = countAwaitingTeacherReview({
-      individualSubmissions: reportSubmissions,
-      activityEvidence: reportEvidence,
-      groupSubmissions: reportGroupSubmissions,
-    });
-    const summary = workbook.addWorksheet("Tổng quan");
-    styleSheet(summary, "Báo cáo lớp học Vật lí", `Thời điểm xuất: ${generatedAt.toLocaleString("vi-VN")} · Đã tải toàn bộ các bảng theo từng trang dữ liệu`, ["Chỉ số", "Giá trị", "Ghi chú"], [34, 18, 68]);
-    summary.addRows([
-      ["Tổng số học sinh", reportStudents.length, "Danh sách hồ sơ lớp, không cắt theo giới hạn màn hình"],
-      ["Bài học", reportActivities.length, "Toàn bộ hoạt động hiện có trong cơ sở dữ liệu"],
-      ["Bài nộp cá nhân", reportSubmissions.length, "Bảng bài nộp tự luận / đính kèm"],
-      ["Hồ sơ hoạt động", reportEvidence.length, "Sổ tay, thí nghiệm, phiếu trả lời và bằng chứng"],
-      ["Kết quả trắc nghiệm", reportQuizResults.length, "Các bài trắc nghiệm do giáo viên tạo"],
-      ["Bài tập nhóm", reportGroupAssignments.length, "Nhiệm vụ nhóm đã giao"],
-      ["Bài nộp nhóm", reportGroupSubmissions.length, "Tổng kết bài nộp theo nhóm"],
-      ["Bản ghi có điểm GV duyệt", officialScores.length, "Chỉ tính điểm chính thức do giáo viên chốt"],
-      ["Điểm chính thức trung bình", average, average === null ? "Chưa có điểm giáo viên duyệt" : "Trung bình trên thang điểm 10; không trộn điểm AI"],
-      ["Bản ghi chờ giáo viên duyệt", awaitingTeacherReview, "Bài cá nhân/nhóm đang chờ và hồ sơ hoạt động đã nộp; bỏ qua bản nháp và phiếu khảo sát"],
-      ["Bản ghi có gợi ý AI", aiSuggestionCount, "Điểm AI là gợi ý, không tính vào điểm chính thức"],
-      ["Phạm vi xuất", "Đầy đủ", "Mỗi bảng được tải theo trang; báo lỗi nếu một bảng vượt 50.000 dòng"],
-    ]);
-    summary.getCell("B13").numFmt = "0.0";
-    summary.mergeCells(19, 1, 19, 3);
-    summary.getCell("A19").value = "Phân bố điểm giáo viên đã duyệt";
-    summary.getCell("A19").font = { name: "Aptos", size: 11, bold: true, color: { argb: navy } };
-    summary.getRow(20).values = ["Mức điểm", "Số bài", "Tỷ lệ"];
-    summary.getRow(20).eachCell((cell: ExcelJS.Cell) => { cell.font = { name: "Aptos", size: 10, bold: true, color: { argb: white } }; cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: blue } }; cell.alignment = { horizontal: "center" }; });
-    const bands = [["Từ 8,0 đến 10", 8, 10], ["Từ 6,5 đến dưới 8,0", 6.5, 8], ["Từ 5,0 đến dưới 6,5", 5, 6.5], ["Dưới 5,0", -Infinity, 5]];
-    bands.forEach(([label, min, max]) => {
-      const count = officialScores.filter((score) => score >= Number(min) && score < Number(max)).length;
-      summary.addRow([label, count, officialScores.length ? count / officialScores.length : null]);
-    });
-    for (let row = 21; row <= 24; row += 1) { summary.getCell(row, 3).numFmt = "0.0%"; }
-    for (const rowNumber of [...Array.from({ length: 12 }, (_, index) => index + 5), 21, 22, 23, 24]) {
-      const row = summary.getRow(rowNumber);
-      row.eachCell((cell) => {
-        cell.font = { name: "Aptos", size: 10, color: { argb: "0F172A" } };
-        cell.alignment = { vertical: "top", wrapText: true };
-        cell.border = { bottom: { style: "hair", color: { argb: "CBD5E1" } } };
-        if (rowNumber % 2 === 0) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "F8FAFC" } };
-      });
-    }
-
-    const roster = workbook.addWorksheet("Danh sách học sinh");
-    styleSheet(roster, "Danh sách học sinh", "Tình trạng tài khoản, tiến độ cá nhân và bài nhóm được ghép theo mã hồ sơ thành viên.", ["STT", "Mã học sinh", "Họ và tên", "Lớp", "Tên đăng nhập", "Tài khoản", "Bài nộp cá nhân", "Bài nộp nhóm", "Hồ sơ hoạt động", "Lượt trắc nghiệm", "Điểm GV TB (cá nhân + nhóm)", "AI gần nhất", "Hoạt động gần nhất"], [8, 38, 28, 16, 30, 16, 16, 15, 17, 15, 24, 15, 21]);
-    reportStudents.forEach((student: any, index: number) => {
-      const studentSubmissions = submissionsByStudent.get(String(student.id)) || [];
-      const studentEvidence = evidenceByStudent.get(String(student.id)) || [];
-      const studentQuizzes = quizResultsByStudent.get(String(student.id)) || [];
-      const studentGroupSubmissions = groupSubmissionsByStudent.get(String(student.id)) || [];
-      const official = [...studentSubmissions.map((record: any) => record.final_score), ...studentEvidence.map((record: any) => record.teacher_score), ...studentGroupSubmissions.map((record: any) => record.final_score)].map(scoreText).filter((score): score is number => score !== null);
-      const aiSuggestions = [...studentSubmissions, ...studentEvidence, ...studentGroupSubmissions].filter((record: any) => aiScoreText(record.ai_score) !== null).sort((a: any, b: any) => new Date(b.updated_at || b.submitted_at || 0).getTime() - new Date(a.updated_at || a.submitted_at || 0).getTime());
-      const latestDates = [...studentSubmissions.map((record: any) => record.submitted_at), ...studentEvidence.map((record: any) => record.updated_at), ...studentQuizzes.map((record: any) => record.created_at), ...studentGroupSubmissions.map((record: any) => record.submitted_at)].filter(Boolean).map((date) => new Date(date as string).getTime()).filter(Number.isFinite);
-      const lastActivity = latestDates.length ? new Date(Math.max(...latestDates)) : null;
-      roster.addRow([index + 1, formulaSafe(student.id), formulaSafe(student.full_name), formulaSafe(classNameOf(student)), formulaSafe(student.username || ""), student.auth_user_id ? "Đã cấp" : "Chưa cấp", studentSubmissions.length, studentGroupSubmissions.length, studentEvidence.length, studentQuizzes.length, official.length ? official.reduce((sum, score) => sum + score, 0) / official.length : null, aiSuggestions.length ? aiScoreText(aiSuggestions[0].ai_score) : null, lastActivity]);
-    });
-    styleDataRows(roster, [11, 12], [13]);
-
-    const classMetrics = buildClassReportMetrics({
-      students: reportStudents,
-      individualSubmissions: reportSubmissions,
-      activityEvidence: reportEvidence,
-      quizResults: reportQuizResults,
-      groupAssignments: reportGroupAssignments,
-      groups: reportGroups,
-      groupSubmissions: reportGroupSubmissions,
-    });
-    const classSheet = workbook.addWorksheet("Thống kê theo lớp");
-    styleSheet(classSheet, "Thống kê kết quả theo lớp", "Điểm trung bình được tính bằng trung bình điểm chính thức của từng học sinh, sau đó lấy trung bình các học sinh đã có điểm; mỗi em có trọng số như nhau.", ["Lớp", "Sĩ số", "HS có hoạt động", "Tỷ lệ hoạt động", "Bài nộp cá nhân", "Hồ sơ hoạt động đã nộp", "Lượt trắc nghiệm", "Bài nhóm áp dụng", "Bài nộp nhóm", "Bản ghi chờ duyệt", "HS có điểm GV", "Bản ghi điểm GV", "Điểm GV TB / HS"], [20, 12, 16, 16, 18, 23, 17, 18, 16, 19, 17, 19, 20]);
-    classMetrics.forEach((row) => classSheet.addRow([
-      formulaSafe(row.className), row.studentCount, row.activeStudentCount,
-      row.studentCount ? row.activeStudentCount / row.studentCount : null,
-      row.individualSubmissionCount, row.submittedEvidenceCount, row.quizAttemptCount,
-      row.groupAssignmentCount, row.groupSubmissionCount, row.pendingReviewCount,
-      row.scoredStudentCount, row.officialScoreRecordCount, row.averageOfficialScorePerStudent,
-    ]));
-    styleDataRows(classSheet, [13]);
-    for (let rowNumber = 5; rowNumber <= classSheet.rowCount; rowNumber += 1) classSheet.getCell(rowNumber, 4).numFmt = "0.0%";
-
-    const activitySheet = workbook.addWorksheet("Bài học");
-    styleSheet(activitySheet, "Bài học và tiến độ", "Tổng hợp trạng thái mở bài và các bản ghi cá nhân theo từng hoạt động; điểm trung bình chỉ gồm điểm giáo viên.", ["Mã", "Tên bài học", "Giai đoạn", "Loại", "Thời lượng", "Trạng thái", "Hạn nộp", "Nhận bài", "Bài nộp", "Hồ sơ hoạt động", "Trắc nghiệm", "Điểm GV TB"], [10, 42, 15, 16, 18, 15, 21, 13, 14, 17, 13, 14]);
-    reportActivities.forEach((activity: any) => {
-      const activitySubmissions = submissionsByActivity.get(String(activity.id)) || [];
-      const activityEvidence = evidenceByActivity.get(String(activity.id)) || [];
-      const activityQuizResults = quizzesByActivity.get(String(activity.id)) || [];
-      const finalScores = [...activitySubmissions.map((record: any) => record.final_score), ...activityEvidence.map((record: any) => record.teacher_score)].map(scoreText).filter((score): score is number => score !== null);
-      activitySheet.addRow([activity.id, formulaSafe(activity.title), formulaSafe(activity.phase || ""), formulaSafe(activity.type || ""), formulaSafe(activity.duration || ""), activity.status === "available" ? "Đang mở" : formulaSafe(activity.status || "Khóa"), activity.deadline ? new Date(activity.deadline) : null, activity.accepting_submissions === false ? "Đã đóng" : "Đang nhận", activitySubmissions.length, activityEvidence.length, activityQuizResults.length, finalScores.length ? finalScores.reduce((sum, score) => sum + score, 0) / finalScores.length : null]);
-    });
-    styleDataRows(activitySheet, [12], [7]);
-
-    const gradingGuideByActivity = new Map(reportGradingGuides.map((guide: any) => [String(guide.activity_id), guide]));
-    const rubricSheet = workbook.addWorksheet("Ma trận chấm điểm");
-    styleSheet(rubricSheet, "Ma trận chấm điểm cá nhân và nhóm", "Nội dung ma trận đã lưu trong hệ thống; công thức được giữ nguyên dạng văn bản để cô có thể sửa và đối chiếu với file gốc.", ["Loại nhiệm vụ", "Mã", "Tên bài / nhiệm vụ", "Nội dung ma trận", "File gốc", "Tình trạng"], [18, 18, 40, 86, 36, 20]);
-    reportActivities.forEach((activity: any) => {
-      const guide: any = gradingGuideByActivity.get(String(activity.id));
-      const rubric = guide?.grading_rubric || "";
-      rubricSheet.addRow([
-        "Cá nhân",
-        formulaSafe(activity.id),
-        formulaSafe(activity.title || `Hoạt động ${activity.id}`),
-        rubric ? cellText(rubric, "Ma trận chấm điểm", activity.id, "Ma trận cá nhân") : "Chưa nhập ma trận",
-        formulaSafe(guide?.rubric_document_name || ""),
-        rubric ? "Đã có ma trận" : "Chưa nhập",
-      ]);
-    });
-    reportGroupAssignments.forEach((assignment: any) => {
-      const rubric = assignment.rubric || "";
-      rubricSheet.addRow([
-        "Nhóm",
-        formulaSafe(assignment.id),
-        formulaSafe(assignment.title || "Bài tập nhóm"),
-        rubric ? cellText(rubric, "Ma trận chấm điểm", assignment.id, "Ma trận nhóm") : "Chưa nhập ma trận",
-        formulaSafe(assignment.rubric_document_name || ""),
-        rubric ? "Đã có ma trận" : "Chưa nhập",
-      ]);
-    });
-    styleDataRows(rubricSheet);
-
-    // Mục bổ sung: Bảng điểm tổng hợp theo từng học sinh × hoạt động.
-    // Chưa làm = 0; đã làm nhưng chưa chấm để trống điểm (kèm trạng thái).
-    const scoreByStudentActivity = new Map<string, { submitted: boolean; score: number | null }>();
-    const recordScore = (studentId: unknown, activityId: unknown, score: number | null, done: boolean) => {
-      if (!studentId || activityId === null || activityId === undefined) return;
-      const key = `${String(studentId)}:${String(activityId)}`;
-      const existing = scoreByStudentActivity.get(key) || { submitted: false, score: null };
-      if (done) existing.submitted = true;
-      if (score !== null) existing.score = score;
-      scoreByStudentActivity.set(key, existing);
-    };
-    reportSubmissions.forEach((record: any) => recordScore(record.student_id, record.activity_id, scoreText(record.final_score), Boolean(record.submitted_at)));
-    reportEvidence.forEach((record: any) => recordScore(record.student_id, record.activity_id, scoreText(record.teacher_score), Boolean(record.completed_at)));
-    reportQuizResults.forEach((record: any) => {
-      const quiz = Array.isArray(record.quizzes) ? record.quizzes[0] : record.quizzes;
-      recordScore(record.student_id, quiz?.activity_id, scoreText(record.score), true);
-    });
-
-    const gradeSheet = workbook.addWorksheet("Bảng điểm tổng hợp");
-    const gradeActivities = reportActivities.slice().sort((a: any, b: any) => Number(a.id) - Number(b.id));
-    const gradeHeaders = ["STT", "Họ và tên", "Lớp", "Mã SV", ...gradeActivities.map((activity: any) => `${activity.id}. ${activity.title || ""}`.slice(0, 40)), "Tổng điểm", "Điểm TB", "Số bài đã làm", "Số bài chưa làm"];
-    styleSheet(gradeSheet, "Bảng điểm tổng hợp theo học sinh", "Ô trống = chưa làm (tính 0 điểm). Điểm trong ngoặc là bài đã làm nhưng chưa chấm.", gradeHeaders, [6, 26, 12, 14, ...gradeActivities.map(() => 16), 12, 12, 14, 14]);
-    const gradeStudents = reportStudents.slice().sort(sortVietnameseNames);
-    gradeStudents.forEach((student: any, index: number) => {
-      let total = 0;
-      let graded = 0;
-      let done = 0;
-      const activityCells = gradeActivities.map((activity: any) => {
-        const entry = scoreByStudentActivity.get(`${String(student.id)}:${String(activity.id)}`);
-        if (entry?.score !== null && entry?.score !== undefined) { done += 1; graded += 1; total += entry.score; return entry.score; }
-        if (entry?.submitted) { done += 1; return "Đã nộp"; }
-        return 0;
-      });
-      const notDone = gradeActivities.length - done;
-      const avg = graded ? Math.round((total / graded) * 100) / 100 : 0;
-      gradeSheet.addRow([index + 1, formulaSafe(student.full_name || ""), formulaSafe(student.class_name || ""), formulaSafe(student.student_code || ""), ...activityCells, Math.round(total * 100) / 100, avg, done, notDone]);
-    });
-    styleDataRows(gradeSheet, [...gradeActivities.map((_a: any, i: number) => 5 + i), 5 + gradeActivities.length, 6 + gradeActivities.length], []);
-
-    const progressByPair = new Map<string, any>();
-    const addProgressRecord = (studentId: unknown, activityId: unknown, kind: "submission" | "evidence" | "quiz", record: any) => {
-      if (!studentId || activityId === null || activityId === undefined) return;
-      const key = `${String(studentId)}:${String(activityId)}`;
-      const progress = progressByPair.get(key) || { studentId: String(studentId), activityId: String(activityId), submissions: 0, evidence: 0, quizzes: 0, officialScores: [], quizScores: [], aiScores: [], latest: 0 };
-      progress[kind === "submission" ? "submissions" : kind === "evidence" ? "evidence" : "quizzes"] += 1;
-      const official = kind === "evidence" ? record.teacher_score : kind === "quiz" ? null : record.final_score;
-      const officialScore = scoreText(official);
-      if (officialScore !== null) progress.officialScores.push(officialScore);
-      const quizScore = kind === "quiz" ? scoreText(record.score) : null;
-      if (quizScore !== null) progress.quizScores.push(quizScore);
-      const aiScore = aiScoreText(record.ai_score);
-      if (aiScore !== null) progress.aiScores.push(aiScore);
-      const occurredAt = new Date(record.updated_at || record.submitted_at || record.completed_at || record.created_at || 0).getTime();
-      if (Number.isFinite(occurredAt)) progress.latest = Math.max(progress.latest, occurredAt);
-      progressByPair.set(key, progress);
-    };
-    reportSubmissions.forEach((record: any) => addProgressRecord(record.student_id, record.activity_id, "submission", record));
-    reportEvidence.forEach((record: any) => addProgressRecord(record.student_id, record.activity_id, "evidence", record));
-    reportQuizResults.forEach((record: any) => {
-      const quiz = Array.isArray(record.quizzes) ? record.quizzes[0] : record.quizzes;
-      addProgressRecord(record.student_id, quiz?.activity_id, "quiz", record);
-    });
-    const progressSheet = workbook.addWorksheet("Tiến độ học sinh");
-    styleSheet(progressSheet, "Tiến độ học sinh theo bài", "Chỉ liệt kê cặp học sinh và bài có phát sinh dữ liệu; bài chưa có lượt làm vẫn được thống kê trong sheet Bài học.", ["Mã học sinh", "Học sinh", "Lớp", "Mã bài", "Tên bài", "Bài nộp", "Hồ sơ hoạt động", "Lượt trắc nghiệm", "Điểm GV TB", "Điểm quiz TB", "AI TB (tham khảo)", "Hoạt động gần nhất"], [38, 28, 16, 10, 42, 12, 17, 15, 14, 15, 17, 21]);
-    [...progressByPair.values()].sort((a, b) => (studentById.get(a.studentId)?.full_name || "").localeCompare(studentById.get(b.studentId)?.full_name || "", "vi") || a.activityId.localeCompare(b.activityId, "vi", { numeric: true })).forEach((progress) => {
-      const student: any = studentById.get(progress.studentId) || {};
-      const officialAvg = progress.officialScores.length ? progress.officialScores.reduce((sum: number, score: number) => sum + score, 0) / progress.officialScores.length : null;
-      const quizAvg = progress.quizScores.length ? progress.quizScores.reduce((sum: number, score: number) => sum + score, 0) / progress.quizScores.length : null;
-      const aiAvg = progress.aiScores.length ? progress.aiScores.reduce((sum: number, score: number) => sum + score, 0) / progress.aiScores.length : null;
-      progressSheet.addRow([formulaSafe(progress.studentId), formulaSafe(student.full_name || "Hồ sơ đã xóa"), formulaSafe(classNameOf(student)), Number(progress.activityId), formulaSafe(activityTitle(Number(progress.activityId))), progress.submissions, progress.evidence, progress.quizzes, officialAvg, quizAvg, aiAvg, progress.latest ? new Date(progress.latest) : null]);
-    });
-    styleDataRows(progressSheet, [9, 10, 11], [12]);
-
-    const submissionSheet = workbook.addWorksheet("Bài nộp cá nhân");
-    styleSheet(submissionSheet, "Bài nộp và chấm điểm", "Điểm giáo viên là điểm chính thức; điểm AI chỉ là gợi ý. Học sinh được ghép bằng mã hồ sơ, không ghép theo tên.", ["Mã bài nộp", "Mã học sinh", "Học sinh", "Lớp", "Mã bài", "Tên bài", "Điểm giáo viên", "Gợi ý AI", "Trạng thái", "Thời điểm nộp", "Bài làm", "Nhận xét AI", "Nhận xét GV", "Tệp / liên kết"], [38, 38, 26, 15, 10, 36, 16, 14, 30, 21, 52, 46, 46, 42]);
-    reportSubmissions.forEach((submission: any) => {
-      const student: any = studentById.get(String(submission.student_id)) || {};
-      submissionSheet.addRow([formulaSafe(submission.id), formulaSafe(submission.student_id || ""), formulaSafe(student.full_name || submission.student_name), formulaSafe(classNameOf(student)), submission.activity_id, formulaSafe(activityTitle(submission.activity_id)), approvedScore(submission), aiScoreText(submission.ai_score), reviewStatus(submission), submission.submitted_at ? new Date(submission.submitted_at) : null, cellText(submission.answer_text || submission.answer || "", "Bài nộp cá nhân", submission.id, "Bài làm"), cellText(submission.ai_feedback || "", "Bài nộp cá nhân", submission.id, "Nhận xét AI"), cellText(submission.teacher_feedback || "", "Bài nộp cá nhân", submission.id, "Nhận xét giáo viên"), cellText(submission.file_url || "", "Bài nộp cá nhân", submission.id, "Tệp / liên kết")]);
-    });
-    styleDataRows(submissionSheet, [7, 8], [10]);
-
-    const evidenceSheet = workbook.addWorksheet("Sổ tay hoạt động");
-    styleSheet(evidenceSheet, "Hồ sơ hoạt động và thí nghiệm", "Nội dung evidence được giữ dưới dạng JSON để bảo toàn cấu trúc; điểm AI và điểm giáo viên nằm ở cột riêng.", ["Mã hồ sơ", "Mã học sinh", "Học sinh", "Lớp", "Mã bài", "Tên bài", "Hoàn thành lúc", "Điểm tự đánh giá", "Thang điểm", "Điểm AI", "Điểm giáo viên", "Trạng thái", "Nội dung / bằng chứng", "Nhận xét AI", "Nhận xét GV"], [38, 38, 26, 15, 10, 36, 21, 16, 13, 13, 16, 30, 54, 42, 42]);
-    reportEvidence.forEach((record: any) => {
-      const student: any = studentById.get(String(record.student_id)) || {};
-      evidenceSheet.addRow([formulaSafe(record.id), formulaSafe(record.student_id), formulaSafe(student.full_name || "Hồ sơ đã xóa"), formulaSafe(classNameOf(student)), record.activity_id, formulaSafe(activityTitle(record.activity_id)), record.completed_at ? new Date(record.completed_at) : null, scoreText(record.score), scoreText(record.score_max), aiScoreText(record.ai_score), scoreText(record.teacher_score), reviewStatus(record, record.teacher_score), cellText(record.evidence, "Sổ tay hoạt động", record.id, "Nội dung / bằng chứng"), cellText(record.ai_feedback || "", "Sổ tay hoạt động", record.id, "Nhận xét AI"), cellText(record.teacher_feedback || "", "Sổ tay hoạt động", record.id, "Nhận xét giáo viên")]);
-    });
-    styleDataRows(evidenceSheet, [8, 9, 10, 11], [7]);
-
-    const quizSheet = workbook.addWorksheet("Kết quả trắc nghiệm");
-    styleSheet(quizSheet, "Kết quả trắc nghiệm", "Kết quả trắc nghiệm đã lưu; điểm là kết quả của bài quiz, không trộn vào điểm giáo viên ở báo cáo tổng quan.", ["Mã lượt làm", "Mã học sinh", "Học sinh", "Lớp", "Mã quiz", "Tên quiz", "Mã bài", "Tên bài", "Điểm quiz", "Thời gian làm", "Thời điểm làm"], [38, 38, 26, 15, 12, 38, 10, 38, 14, 16, 21]);
-    reportQuizResults.forEach((record: any) => {
-      const student: any = studentById.get(String(record.student_id)) || {};
-      const quiz = Array.isArray(record.quizzes) ? record.quizzes[0] : record.quizzes;
-      const timeSpent = Number(record.time_spent_seconds);
-      const timeText = Number.isFinite(timeSpent) && timeSpent > 0 ? `${Math.floor(timeSpent / 60)} phút ${timeSpent % 60} giây` : "Chưa ghi";
-      quizSheet.addRow([formulaSafe(record.id), formulaSafe(record.student_id), formulaSafe(student.full_name || "Hồ sơ đã xóa"), formulaSafe(classNameOf(student)), record.quiz_id, formulaSafe(quiz?.title || `Quiz ${record.quiz_id}`), quiz?.activity_id ?? null, quiz?.activity_id ? formulaSafe(activityTitle(quiz.activity_id)) : "Chưa gắn bài", scoreText(record.score), timeText, record.created_at ? new Date(record.created_at) : null]);
-    });
-    styleDataRows(quizSheet, [9], [11]);
-
-    const groupSheet = workbook.addWorksheet("Bài tập nhóm");
-    styleSheet(groupSheet, "Bài tập nhóm", "Danh sách nhiệm vụ nhóm, lớp nhận bài, số nhóm, bài nộp và ma trận chấm.", ["Mã bài nhóm", "Tên bài tập nhóm", "Lớp nhận bài", "Hạn nộp", "Số nhóm", "Số bài nộp", "Điểm GV TB", "Trạng thái", "Mô tả", "Rubric", "Tên tệp rubric", "Đường dẫn tệp rubric"], [38, 32, 20, 21, 12, 14, 14, 15, 48, 48, 30, 52]);
-    reportGroupAssignments.forEach((assignment: any) => {
-      const assignmentSubmissions = groupSubmissionsByAssignment.get(String(assignment.id)) || [];
-      const assignmentScores = assignmentSubmissions.map((submission: any) => submission.final_score).map(scoreText).filter((score): score is number => score !== null);
-      groupSheet.addRow([formulaSafe(assignment.id), formulaSafe(assignment.title), formulaSafe(assignment.class_name || "Tất cả lớp"), assignment.deadline ? new Date(assignment.deadline) : null, groupCounts.get(String(assignment.id)) || 0, assignmentSubmissions.length, assignmentScores.length ? assignmentScores.reduce((sum, score) => sum + score, 0) / assignmentScores.length : null, assignmentSubmissions.length ? "Có bài nộp" : "Chưa nộp", cellText(assignment.description || "", "Bài tập nhóm", assignment.id, "Mô tả"), cellText(assignment.rubric || "", "Bài tập nhóm", assignment.id, "Rubric"), formulaSafe(assignment.rubric_document_name || ""), formulaSafe(assignment.rubric_document_path || "")]);
-    });
-    styleDataRows(groupSheet, [7], [4]);
-
-    const groupsSheet = workbook.addWorksheet("Phân nhóm");
-    styleSheet(groupsSheet, "Danh sách nhóm và thành viên", "Mỗi thành viên có một dòng; nhóm trống thành viên vẫn xuất hiện để giáo viên rà soát.", ["Mã bài nhóm", "Bài tập", "Mã nhóm", "Số nhóm", "Tên nhóm", "Mã học sinh", "Học sinh", "Lớp", "Số thành viên"], [38, 32, 38, 12, 28, 38, 28, 16, 14]);
-    reportGroups.forEach((group: any) => {
-      const assignment: any = groupAssignmentById.get(String(group.assignment_id));
-      const members = Array.isArray(group.group_assignment_members) ? group.group_assignment_members : [];
-      if (!members.length) groupsSheet.addRow([formulaSafe(group.assignment_id), formulaSafe(assignment?.title || "Bài tập đã xóa"), formulaSafe(group.id), group.group_number, formulaSafe(group.group_name || ""), "", "Chưa phân học sinh", "", 0]);
-      members.forEach((member: any) => {
-        const student = Array.isArray(member.students) ? member.students[0] : member.students;
-        groupsSheet.addRow([formulaSafe(group.assignment_id), formulaSafe(assignment?.title || "Bài tập đã xóa"), formulaSafe(group.id), group.group_number, formulaSafe(group.group_name || ""), formulaSafe(member.student_id), formulaSafe(student?.full_name || "Hồ sơ đã xóa"), formulaSafe(classNameOf(student || {})), members.length]);
-      });
-    });
-    styleDataRows(groupsSheet);
-
-    const groupSubmissionSheet = workbook.addWorksheet("Bài nộp nhóm");
-    styleSheet(groupSubmissionSheet, "Bài nộp nhóm và chấm điểm", "Điểm tổng kết chỉ dùng điểm giáo viên; điểm gợi ý AI được lưu riêng.", ["Mã bài nộp", "Mã nhiệm vụ", "Tên nhiệm vụ", "Mã nhóm", "Tên nhóm", "Điểm giáo viên", "Gợi ý AI", "Trạng thái", "Thời điểm nộp", "Bài làm", "Nhận xét AI", "Nhận xét GV", "Tệp / liên kết"], [38, 38, 32, 38, 28, 16, 14, 30, 21, 52, 44, 44, 42]);
-    reportGroupSubmissions.forEach((submission: any) => {
-      const group: any = groupsById.get(String(submission.group_id));
-      const assignment: any = groupAssignmentById.get(String(submission.assignment_id));
-      groupSubmissionSheet.addRow([formulaSafe(submission.id), formulaSafe(submission.assignment_id), formulaSafe(assignment?.title || "Bài tập đã xóa"), formulaSafe(submission.group_id || ""), formulaSafe(group?.group_name || submission.group_name || ""), approvedScore(submission), aiScoreText(submission.ai_score), reviewStatus(submission), submission.submitted_at ? new Date(submission.submitted_at) : null, cellText(submission.answer || "", "Bài nộp nhóm", submission.id, "Bài làm"), cellText(submission.ai_feedback || "", "Bài nộp nhóm", submission.id, "Nhận xét AI"), cellText(submission.teacher_feedback || "", "Bài nộp nhóm", submission.id, "Nhận xét giáo viên"), cellText(submission.file_url || "", "Bài nộp nhóm", submission.id, "Tệp / liên kết")]);
-    });
-    styleDataRows(groupSubmissionSheet, [6, 7], [9]);
-
-    const groupProgressSheet = workbook.addWorksheet("Tiến độ nhóm theo HS");
-    styleSheet(groupProgressSheet, "Tiến độ nhóm theo học sinh", "Mỗi bài nộp nhóm được gắn với từng thành viên qua group_id và student_id; không suy đoán người nộp từ tên.", ["Mã bài nộp", "Mã nhiệm vụ", "Tên nhiệm vụ", "Mã nhóm", "Tên nhóm", "Mã học sinh", "Học sinh", "Lớp", "Điểm giáo viên", "Gợi ý AI", "Trạng thái", "Thời điểm nộp", "Tệp / liên kết"], [38, 38, 32, 38, 28, 38, 28, 16, 16, 14, 30, 21, 42]);
-    reportGroupSubmissions.forEach((submission: any) => {
-      const group: any = groupsById.get(String(submission.group_id));
-      const assignment: any = groupAssignmentById.get(String(submission.assignment_id));
-      const members = Array.isArray(group?.group_assignment_members) ? group.group_assignment_members : [];
-      if (members.length === 0) {
-        groupProgressSheet.addRow([formulaSafe(submission.id), formulaSafe(submission.assignment_id), formulaSafe(assignment?.title || "Bài tập đã xóa"), formulaSafe(submission.group_id || ""), formulaSafe(group?.group_name || submission.group_name || ""), "", "Chưa gắn học sinh", "", approvedScore(submission), aiScoreText(submission.ai_score), reviewStatus(submission), submission.submitted_at ? new Date(submission.submitted_at) : null, cellText(submission.file_url || "", "Bài nộp nhóm", submission.id, "Tệp / liên kết")]);
-      }
-      members.forEach((member: any) => {
-        const student: any = studentById.get(String(member.student_id)) || {};
-        groupProgressSheet.addRow([formulaSafe(submission.id), formulaSafe(submission.assignment_id), formulaSafe(assignment?.title || "Bài tập đã xóa"), formulaSafe(submission.group_id || ""), formulaSafe(group?.group_name || submission.group_name || ""), formulaSafe(member.student_id), formulaSafe(student.full_name || "Hồ sơ đã xóa"), formulaSafe(classNameOf(student)), approvedScore(submission), aiScoreText(submission.ai_score), reviewStatus(submission), submission.submitted_at ? new Date(submission.submitted_at) : null, cellText(submission.file_url || "", "Bài nộp nhóm", submission.id, "Tệp / liên kết")]);
-      });
-    });
-    styleDataRows(groupProgressSheet, [9, 10], [12]);
-
-    summary.getCell("A17").value = "Phần nội dung dài";
-    summary.getCell("B17").value = longContentChunks.length;
-    summary.getCell("C17").value = longContentChunks.length ? "Nội dung vượt giới hạn ô Excel được tách nguyên văn trong sheet Nội dung dài." : "Không có ô nào vượt giới hạn hiển thị.";
-    summary.getRow(17).eachCell((cell) => {
-      cell.font = { name: "Aptos", size: 10, color: { argb: "0F172A" } };
-      cell.alignment = { vertical: "top", wrapText: true };
-      cell.border = { bottom: { style: "hair", color: { argb: "CBD5E1" } } };
-    });
-
-    if (longContentChunks.length) {
-      const longTextSheet = workbook.addWorksheet("Nội dung dài");
-      styleSheet(longTextSheet, "Nội dung dài được tách nguyên văn", "Các phần ghép theo Mã bản ghi + Trường + Phần; thứ tự tăng dần để khôi phục nguyên văn.", ["Sheet nguồn", "Mã bản ghi", "Trường", "Phần", "Tổng phần", "Nội dung nguyên văn"], [24, 38, 26, 12, 14, 100]);
-      longContentChunks.forEach((chunk) => longTextSheet.addRow([formulaSafe(chunk.source), formulaSafe(chunk.recordId), formulaSafe(chunk.field), chunk.part, chunk.total, formulaSafe(chunk.content)]));
-      styleDataRows(longTextSheet);
-    }
-
-    const buffer = await workbook.xlsx.writeBuffer();
-    const bytes = new Uint8Array(buffer as ArrayBufferLike);
-    const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `bao-cao-lop-vatly11-${generatedAt.toISOString().slice(0, 10)}.xlsx`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setReportExportSuccess(previewMode ? "Đã xuất báo cáo từ dữ liệu mẫu." : "Đã tải báo cáo Excel đầy đủ của lớp.");
+      setReportExportSuccess(previewMode
+        ? "Đã xuất báo cáo từ dữ liệu mẫu."
+        : `Đã tải báo cáo Excel: ${result.sheetCount} sheet, ${result.rowCount.toLocaleString("vi-VN")} dòng.`);
     } catch (error) {
       setReportExportError(error instanceof Error ? error.message : "Không thể tạo báo cáo. Hãy thử lại sau.");
     } finally {
       setIsExportingReport(false);
     }
   };
-
   const currentSubmissions = selectedGradingAct ? submissions.filter(s => s.activity_id === selectedGradingAct.id) : [];
   const currentGroupSubs = expandedGroupAct ? groupSubmissions.filter(s => s.assignment_id === expandedGroupAct) : [];
   const newActivityChapters = curriculumChapters.filter((chapter) => chapter.course_id === newActCourseId);
@@ -3749,272 +3270,47 @@ clearRubricFileAndSave={() => void clearRubricFileAndSave()}
 
         {/* THÙNG RÁC — trang riêng, luôn truy cập được từ menu */}
         {activeTab === 'trash' && (
-          <div className="space-y-6 w-full animate-in fade-in">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <h2 className="text-3xl font-extrabold text-slate-900 flex items-center gap-2">
-                  <Archive className="w-7 h-7 text-slate-600" /> Thùng rác
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">Các bài đã xóa. Có thể khôi phục hoặc xóa vĩnh viễn.</p>
-              </div>
-              <button type="button" onClick={() => void openTrash()} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"><RefreshCw className="h-4 w-4" /> Tải lại</button>
-            </div>
-
-            {isLoadingTrash ? <LoadingState label="Đang tải thùng rác…" variant="card" /> : (
-              <div className="space-y-6">
-                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <h3 className="text-base font-extrabold text-slate-900">Bài trắc nghiệm đã xóa ({trashQuizzes.length})</h3>
-                  {trashQuizzes.length === 0 ? <p className="mt-3 rounded-xl border border-dashed p-6 text-center text-sm text-slate-400">Không có bài trắc nghiệm nào trong thùng rác.</p> : (
-                    <ul className="mt-4 space-y-2">{trashQuizzes.map((item) => (
-                      <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-slate-900">{item.title}</p>
-                          <p className="text-xs text-slate-400">Đã xóa: {item.archived_at ? new Date(item.archived_at).toLocaleString("vi-VN") : "—"}</p>
-                        </div>
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => void restoreTrashItem("quiz", item.id)} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"><Undo className="h-3.5 w-3.5" /> Khôi phục</button>
-                          <button type="button" onClick={() => void purgeTrashItem("quiz", item.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> Xóa hẳn</button>
-                        </div>
-                      </li>
-                    ))}</ul>
-                  )}
-                </section>
-
-                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <h3 className="text-base font-extrabold text-slate-900">Bài tập nhóm đã xóa ({trashGroups.length})</h3>
-                  {trashGroups.length === 0 ? <p className="mt-3 rounded-xl border border-dashed p-6 text-center text-sm text-slate-400">Không có bài tập nhóm nào trong thùng rác.</p> : (
-                    <ul className="mt-4 space-y-2">{trashGroups.map((item) => (
-                      <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-slate-900">{item.title}</p>
-                          <p className="text-xs text-slate-400">Đã xóa: {item.archived_at ? new Date(item.archived_at).toLocaleString("vi-VN") : "—"}</p>
-                        </div>
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => void restoreTrashItem("group", item.id)} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"><Undo className="h-3.5 w-3.5" /> Khôi phục</button>
-                          <button type="button" onClick={() => void purgeTrashItem("group", item.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> Xóa hẳn</button>
-                        </div>
-                      </li>
-                    ))}</ul>
-                  )}
-                </section>
-              </div>
-            )}
-          </div>
+          <TeacherTrashTab
+            quizzes={trashQuizzes}
+            groups={trashGroups}
+            loading={isLoadingTrash}
+            onReload={() => void openTrash()}
+            onRestore={(kind, id) => void restoreTrashItem(kind, String(id))}
+            onPurge={(kind, id) => void purgeTrashItem(kind, String(id))}
+          />
         )}
 
         {/* 10. TAB TẠO TRẮC NGHIỆM & AI SINH ĐỀ */}
         {activeTab === 'quizzes' && (
-          <div className="space-y-6 w-full animate-in fade-in">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-3xl font-extrabold text-slate-900 flex items-center gap-2">
-                  <Sparkles className="w-7 h-7 text-indigo-600" /> Tạo Trắc Nghiệm & AI Sinh Đề Thi
-                </h2>
-                <p className="text-slate-500 text-sm mt-1">Soạn câu hỏi thủ công hoặc ra lệnh cho AI biên soạn bộ câu hỏi hoàn chỉnh chỉ trong 5 giây.</p>
-              </div>
-            </div>
-
-            {/* Mục 7: Bảng thống kê từng bài trắc nghiệm */}
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-lg font-bold text-slate-900">Thống kê bài trắc nghiệm</h3>
-                <span className="text-xs text-slate-500">{quizzes.length} bài · {quizSubmissions.length} lượt làm</span>
-              </div>
-              {quizzes.length === 0 ? (
-                <p className="mt-3 rounded-xl border border-dashed p-4 text-center text-sm text-slate-500">Chưa có bài trắc nghiệm nào. Hãy tạo bài ở phần dưới.</p>
-              ) : (
-                <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
-                  <table className="w-full min-w-[640px] text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-600"><tr>
-                      <th className="px-3 py-2 font-bold">Bài trắc nghiệm</th>
-                      <th className="px-3 py-2 font-bold">Thời gian</th>
-                      <th className="px-3 py-2 font-bold">Đã làm</th>
-                      <th className="px-3 py-2 font-bold">Điểm TB</th>
-                      <th className="px-3 py-2 font-bold">Thời gian làm TB</th>
-                      <th className="px-3 py-2 font-bold">Chi tiết</th>
-                      <th className="px-3 py-2 font-bold">Thao tác</th>
-                    </tr></thead>
-                    <tbody>
-                      {quizzes.map((quiz: any) => {
-                        const attempts = quizSubmissions.filter((row: any) => row.quiz_id === quiz.id);
-                        const scores = attempts.map((row: any) => Number(row.score)).filter((score) => Number.isFinite(score));
-                        const avgScore = scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : null;
-                        const times = attempts.map((row: any) => Number(row.time_spent_seconds)).filter((value) => Number.isFinite(value));
-                        const avgTime = times.length ? Math.round(times.reduce((sum, value) => sum + value, 0) / times.length) : null;
-                        return (
-                          <tr key={quiz.id} className="border-t border-slate-100">
-                            <td className="px-3 py-2 font-semibold text-slate-800">{quiz.title || `Bài ${quiz.id}`}</td>
-                            <td className="px-3 py-2">{quiz.time_limit ? `${quiz.time_limit} phút` : "—"}</td>
-                            <td className="px-3 py-2">{attempts.length} em</td>
-                            <td className="px-3 py-2 font-bold text-emerald-700">{avgScore === null ? "Chưa có" : avgScore.toFixed(2)}</td>
-                            <td className="px-3 py-2">{avgTime === null ? "Chưa có" : `${Math.floor(avgTime / 60)} phút ${avgTime % 60} giây`}</td>
-                            <td className="px-3 py-2"><details className="inline-block"><summary className="cursor-pointer font-bold text-blue-700">Xem {attempts.length} em</summary>
-                              <div className="mt-2 max-h-40 space-y-1 overflow-auto">
-                                {attempts.length === 0 ? <p className="text-slate-400">Chưa có ai làm.</p> : attempts.map((row: any) => (
-                                  <div key={row.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1">
-                                    <span>{row.students?.full_name || "Học sinh"}{row.students?.class_name ? <span className="text-slate-400"> · {row.students.class_name}</span> : null}</span>
-                                    <span className="font-bold text-slate-700">{Number(row.score).toFixed(2)} đ · {Number(row.time_spent_seconds) || "—"}s</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </details></td>
-                            <td className="px-3 py-2">
-                              <div className="flex gap-1.5">
-                                <button type="button" onClick={() => void openQuizEditor(quiz)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-1 text-[10px] font-bold text-blue-700 hover:bg-blue-50"><Pencil className="h-3 w-3" /> Sửa</button>
-                                <button type="button" onClick={() => void deleteQuiz(quiz)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50"><Trash2 className="h-3 w-3" /> Xóa</button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-
-            {/* KHỐI AI GENERATE QUIZ */}
-            <div className="p-6 rounded-3xl bg-gradient-to-br from-indigo-50/80 via-blue-50/60 to-indigo-50/50 border border-indigo-200/80 space-y-4 shadow-sm">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold">
-                  <Bot className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm text-indigo-950">Biên soạn bộ câu hỏi tự động bằng AI (Gemini)</h3>
-                  <p className="text-[11px] text-indigo-700">Nhập chủ đề kiến thức, AI sẽ tự tạo câu hỏi kèm 4 phương án, đáp án đúng và lời giải LaTeX.</p>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <label htmlFor="ai-quiz-topic" className="text-xs font-bold text-indigo-900 block mb-1">Chủ đề / phạm vi kiến thức cần ra đề</label>
-                  <textarea
-                    id="ai-quiz-topic"
-                    value={aiQuizTopic}
-                    onChange={(e) => setAiQuizTopic(e.target.value)}
-                    placeholder="VD: Điện dung của tụ điện phẳng; ảnh hưởng của diện tích, khoảng cách và điện môi; ghép tụ nối tiếp - song song."
-                    className="w-full p-2.5 rounded-xl border border-indigo-200 bg-white text-sm outline-none resize-y min-h-[64px] focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="ai-quiz-theory" className="text-xs font-bold text-indigo-900 block mb-1">Nội dung lý thuyết / tài liệu tham chiếu cho AI đọc (không bắt buộc)</label>
-                  <textarea
-                    id="ai-quiz-theory"
-                    value={aiQuizTheory}
-                    onChange={(e) => setAiQuizTheory(e.target.value)}
-                    placeholder="Dán định nghĩa, công thức, ví dụ hoặc yêu cầu ra đề để AI bám sát đúng bài học trên lớp..."
-                    className="w-full p-2.5 rounded-xl border border-indigo-200 bg-white text-sm outline-none resize-y min-h-[96px] focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50">
-                      <UploadCloud className="h-4 w-4" /> Tải file đề thi (để AI đọc)
-                      <input
-                        type="file"
-                        accept=".txt,.md,.csv,.docx,.xlsx,.pdf,image/png,image/jpeg,image/webp"
-                        onChange={(e) => setAiQuizFile(e.target.files?.[0] || null)}
-                        className="hidden"
-                      />
-                    </label>
-                    {aiQuizFile ? <span className="text-[11px] text-indigo-700">Đã chọn: {aiQuizFile.name} <button type="button" onClick={() => setAiQuizFile(null)} className="ml-1 font-bold text-rose-600">×</button></span> : <span className="text-[10px] text-indigo-500">Hỗ trợ TXT, Word, Excel, PDF, ảnh (tối đa 10 MB)</span>}
-                  </div>
-                <div className="flex flex-wrap items-end gap-2">
-                  <label className="text-[11px] font-bold text-indigo-900">Số câu
-                    <select
-                      value={aiQuizCount}
-                      onChange={(e) => setAiQuizCount(Number(e.target.value))}
-                      className="mt-1 block p-2.5 rounded-xl border border-indigo-200 bg-white text-xs outline-none"
-                    >
-                      <option value={3}>3 câu</option>
-                      <option value={4}>4 câu</option>
-                      <option value={5}>5 câu</option>
-                      <option value={8}>8 câu</option>
-                      <option value={10}>10 câu</option>
-                      <option value={15}>15 câu</option>
-                    </select>
-                  </label>
-                  <label className="text-[11px] font-bold text-indigo-900">Mức độ
-                    <select
-                      value={aiQuizDifficulty}
-                      onChange={(e) => setAiQuizDifficulty(e.target.value)}
-                      className="mt-1 block p-2.5 rounded-xl border border-indigo-200 bg-white text-xs outline-none"
-                    >
-                      <option value="Dễ">Dễ</option>
-                      <option value="Trung bình">Trung bình</option>
-                      <option value="Khó">Khó</option>
-                    </select>
-                  </label>
-                  <button
-                    onClick={handleGenerateQuizWithAI}
-                    disabled={isGeneratingQuiz}
-                    className="ml-auto min-w-[180px] bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl px-4 py-2.5 text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {isGeneratingQuiz ? "Đang tạo đề..." : "Sinh câu hỏi AI"}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* FORM LƯU BÀI TRẮC NGHIỆM */}
-            <div className="bg-white p-6 md:p-8 rounded-3xl shadow-sm border space-y-5">
-              <input value={quizTitle} onChange={e => setQuizTitle(e.target.value)} placeholder="Tiêu đề bài trắc nghiệm (VD: Kiểm tra 15 phút Tụ điện)..." className="w-full border p-3 rounded-xl text-sm outline-none bg-slate-50/50 font-bold" />
-
-              <div className="flex gap-4">
-                <select value={quizActivity} onChange={e => setQuizActivity(Number(e.target.value))} className="border p-2.5 rounded-xl flex-1 text-xs bg-slate-50/50 outline-none">
-                  {activities.map(a => <option key={a.id} value={a.id}>Gắn với Bài {a.id}: {a.title}</option>)}
-                </select>
-                <input type="number" value={quizTime} onChange={e => setQuizTime(Number(e.target.value))} className="border p-2.5 rounded-xl w-36 text-xs bg-slate-50/50 outline-none" placeholder="Thời gian (phút)" />
-              </div>
-
-              {newQs.map((q, idx) => (
-                <div key={idx} className="border p-5 rounded-2xl bg-slate-50/60 space-y-3">
-                  <div className="flex justify-between items-center">
-                    <span className="font-bold text-xs text-blue-700">Câu hỏi số {idx + 1}</span>
-                    {newQs.length > 1 && (
-                      <button onClick={() => setNewQs(newQs.filter((_, i) => i !== idx))} className="text-rose-500 text-xs">Xóa câu này</button>
-                    )}
-                  </div>
-                  <input value={q.question} onChange={e => { const n = [...newQs]; n[idx].question = e.target.value; setNewQs(n); }} placeholder={`Nhập nội dung câu hỏi ${idx + 1}...`} className="w-full border p-2.5 rounded-xl text-xs bg-white outline-none" />
-                  <input value={q.image_url} onChange={e => { const n = [...newQs]; n[idx].image_url = e.target.value; setNewQs(n); }} placeholder="Link ảnh minh họa (nếu có)..." className="w-full border p-2 rounded-xl text-xs bg-white outline-none" />
-
-                  <div className="grid grid-cols-2 gap-2">
-                    {q.options.map((opt, oIdx) => (
-                      <div key={oIdx} className="flex items-center gap-2 bg-white p-2 border rounded-xl">
-                        <input type="radio" name={`correct-${idx}`} checked={q.correct_option === oIdx} onChange={() => { const n = [...newQs]; n[idx].correct_option = oIdx; setNewQs(n); }} />
-                        <input value={opt} onChange={e => { const n = [...newQs]; n[idx].options[oIdx] = e.target.value; setNewQs(n); }} placeholder={`Đáp án ${String.fromCharCode(65 + oIdx)}`} className="w-full border-0 text-xs outline-none" />
-                      </div>
-                    ))}
-                  </div>
-                  <textarea value={q.explanation} onChange={e => { const n = [...newQs]; n[idx].explanation = e.target.value; setNewQs(n); }} placeholder="Lời giải chi tiết cho câu hỏi này (hỗ trợ LaTeX: $...$)..." className="w-full border p-2 rounded-xl text-xs bg-white outline-none h-16" />
-
-                  {showQuizMathPreview && (q.question.trim() || q.options.some((opt: string) => opt.trim())) ? (
-                    <div className="rounded-xl border border-slate-200 bg-white p-3">
-                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Xem trước công thức</p>
-                      <div className="mt-1 text-sm text-slate-800"><MathText>{q.question}</MathText></div>
-                      <ul className="mt-1.5 space-y-0.5 text-xs text-slate-600">
-                        {q.options.map((opt: string, oIdx: number) => opt.trim() ? (
-                          <li key={oIdx} className={q.correct_option === oIdx ? "font-semibold text-emerald-700" : ""}>
-                            {String.fromCharCode(65 + oIdx)}. <MathText className="inline">{opt}</MathText>{q.correct_option === oIdx ? " ✓" : ""}
-                          </li>
-                        ) : null)}
-                      </ul>
-                      {q.explanation.trim() ? <div className="mt-1.5 border-t pt-1.5 text-xs text-slate-600"><span className="font-semibold">Giải thích: </span><MathText className="inline">{q.explanation}</MathText></div> : null}
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-
-              <div className="flex gap-3">
-                <button onClick={() => setNewQs([...newQs, { question: "", image_url: "", options: ["", "", "", ""], correct_option: 0, explanation: "" }])} className="px-4 py-2.5 border border-blue-600 text-blue-600 rounded-xl text-xs font-bold hover:bg-blue-50">
-                  + Thêm câu hỏi tiếp theo
-                </button>
-                <button onClick={createQuiz} className="ml-auto bg-blue-600 hover:bg-blue-700 text-white px-8 py-2.5 rounded-xl text-xs font-bold shadow-md">
-                  Lưu bài trắc nghiệm
-                </button>
-              </div>
-            </div>
-          </div>
+          <TeacherQuizzesTab
+            activities={activities}
+            quizzes={quizzes}
+            quizSubmissions={quizSubmissions}
+            openQuizEditor={(quiz) => void openQuizEditor(quiz)}
+            deleteQuiz={(quiz) => void deleteQuiz(quiz)}
+            aiQuizTopic={aiQuizTopic}
+            setAiQuizTopic={setAiQuizTopic}
+            aiQuizTheory={aiQuizTheory}
+            setAiQuizTheory={setAiQuizTheory}
+            aiQuizFile={aiQuizFile}
+            setAiQuizFile={setAiQuizFile}
+            aiQuizCount={aiQuizCount}
+            setAiQuizCount={setAiQuizCount}
+            aiQuizDifficulty={aiQuizDifficulty}
+            setAiQuizDifficulty={setAiQuizDifficulty}
+            handleGenerateQuizWithAI={() => void handleGenerateQuizWithAI()}
+            isGeneratingQuiz={isGeneratingQuiz}
+            quizTitle={quizTitle}
+            setQuizTitle={setQuizTitle}
+            quizActivity={quizActivity}
+            setQuizActivity={setQuizActivity}
+            quizTime={quizTime}
+            setQuizTime={setQuizTime}
+            newQs={newQs}
+            setNewQs={setNewQs}
+            showQuizMathPreview={showQuizMathPreview}
+            createQuiz={() => void createQuiz()}
+          />
         )}
 
         {/* 11. TAB GÓC HỎI ĐÁP (CÂU HỎI HỌC SINH) */}
@@ -4035,37 +3331,7 @@ clearRubricFileAndSave={() => void clearRubricFileAndSave()}
 
         {/* ĐỔI MẬT KHẨU TÀI KHOẢN GIÁO VIÊN */}
         {activeTab === 'account' && (
-          <div className="space-y-6 w-full animate-in fade-in">
-            <div>
-              <h2 className="text-3xl font-extrabold text-slate-900 flex items-center gap-2">
-                <KeyRound className="w-7 h-7 text-slate-600" /> Đổi mật khẩu
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">Đổi mật khẩu đăng nhập tài khoản giáo viên của bạn.</p>
-            </div>
-            <section className="max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              {passwordChangedSuccess && (
-                <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">Đã đổi mật khẩu thành công.</p>
-              )}
-              <form onSubmit={handleTeacherPasswordChange} className="space-y-4">
-                <label className="block text-sm font-bold text-slate-700">
-                  Mật khẩu hiện tại
-                  <input type="password" value={teacherCurrentPassword} onChange={(e) => setTeacherCurrentPassword(e.target.value)} required className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-                </label>
-                <label className="block text-sm font-bold text-slate-700">
-                  Mật khẩu mới (tối thiểu 6 ký tự)
-                  <input type="password" value={teacherNewPassword} onChange={(e) => setTeacherNewPassword(e.target.value)} required minLength={6} className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-                </label>
-                <label className="block text-sm font-bold text-slate-700">
-                  Xác nhận mật khẩu mới
-                  <input type="password" value={teacherConfirmPassword} onChange={(e) => setTeacherConfirmPassword(e.target.value)} required minLength={6} className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-                </label>
-                {teacherPasswordError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-800">{teacherPasswordError}</p>}
-                <button type="submit" disabled={isChangingTeacherPassword} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50">
-                  {isChangingTeacherPassword ? "Đang đổi…" : "Đổi mật khẩu"}
-                </button>
-              </form>
-            </section>
-          </div>
+          <TeacherAccountTab previewMode={previewMode} />
         )}
 
         {/* MODAL SỬA BÀI TRẮC NGHIỆM — đặt cấp cao nhất để hiển thị ở mọi tab */}

@@ -4,6 +4,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Users, UploadCloud, Send, CheckCircle2, ArrowLeft, FileText, ExternalLink, Sparkles, BookOpen } from "lucide-react";
 import Link from "next/link";
+import { notify, confirmAction } from "@/lib/notify";
 
 const groupResourceHref = (value: string) => {
   if (/^https?:\/\//i.test(value)) return value;
@@ -71,18 +72,18 @@ function GroupWorksheet() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!myGroup) return alert("Em chưa được xếp vào nhóm nào cho bài này!");
+    if (!myGroup) return notify("Em chưa được xếp vào nhóm nào cho bài này!");
     setSubmitting(true);
 
     let uploadedUrl = "";
     if (file) {
-      if (file.size > 25 * 1024 * 1024) { alert("Tệp nộp nhóm tối đa 25 MB."); setSubmitting(false); return; }
+      if (file.size > 25 * 1024 * 1024) { notify("Tệp nộp nhóm tối đa 25 MB."); setSubmitting(false); return; }
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { alert("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại."); setSubmitting(false); return; }
+      if (!user) { notify("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại."); setSubmitting(false); return; }
       const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const fileName = `group-submissions/${user.id}/${Date.now()}-${cleanName}`;
       const { error: uploadError } = await supabase.storage.from('class-work').upload(fileName, file, { contentType: file.type || "application/octet-stream" });
-      if (uploadError) { alert("Không tải được tệp nhóm: " + uploadError.message); setSubmitting(false); return; }
+      if (uploadError) { notify("Không tải được tệp nhóm: " + uploadError.message); setSubmitting(false); return; }
       uploadedUrl = fileName;
     }
 
@@ -95,7 +96,7 @@ function GroupWorksheet() {
     if (response.ok) setSuccess(true);
     else {
       if (uploadedUrl) await supabase.storage.from('class-work').remove([uploadedUrl]);
-      alert("Lỗi nộp bài: " + (result.error || "Không thể lưu bài nộp nhóm."));
+      notify("Lỗi nộp bài: " + (result.error || "Không thể lưu bài nộp nhóm."));
     }
 
     setSubmitting(false);

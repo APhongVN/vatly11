@@ -66,3 +66,17 @@ bd.txt
 vc.txt
 v.txt
 t.mjs
+
+# log tạm khi kiểm tra chất lượng trên máy
+install*.log
+ci.log
+tsc.log
+lint.log
+vitest.log
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+commit_msg.txt

@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import RubricEditor from "@/components/RubricEditor";
 import { extractRubricFile } from "@/lib/rubric-import.mjs";
+import { notify, confirmAction } from "@/lib/notify";
 
 const rubricUploadMimeType = (file: File) => {
   const extension = file.name.split(".").pop()?.toLocaleLowerCase() || "";
@@ -107,11 +108,11 @@ export default function TeacherCreateActivityTab({
     e.preventDefault();
     if (isCreatingAct || isImportingNewActRubric) return;
     if (!newActTitle.trim()) {
-      alert("Vui lòng nhập tên bài tập mới!");
+      notify("Vui lòng nhập tên bài tập mới!");
       return;
     }
     if (newActRubricFile && !rubricDocumentSchemaReady && !previewMode) {
-      alert("Cần áp dụng migration 20261031002700_rubric_document_import.sql trước khi lưu file gốc ma trận.");
+      notify("Cần áp dụng migration 20261031002700_rubric_document_import.sql trước khi lưu file gốc ma trận.");
       return;
     }
     if (previewMode) {
@@ -169,7 +170,7 @@ export default function TeacherCreateActivityTab({
       const { error: guideError } = await supabase.from("activity_grading_guides").upsert(guidePayload);
       if (guideError) throw new Error("Không lưu được ma trận chấm: " + guideError.message);
 
-      alert(`✅ Đã tạo thành công Bài tập số ${createdActivity.id}!`);
+      notify(`✅ Đã tạo thành công Bài tập số ${createdActivity.id}!`);
       resetForm();
       onNavigateTab("activities");
       onCreated();
@@ -177,7 +178,7 @@ export default function TeacherCreateActivityTab({
       if (createdActivityId !== null) await supabase.from("activities").delete().eq("id", createdActivityId);
       if (uploadedRubricPath) await supabase.storage.from("learning-resources").remove([uploadedRubricPath]);
       if (uploadedDocUrl) await supabase.storage.from("videos").remove([uploadedDocUrl]);
-      alert("Không tạo được bài học: " + (err instanceof Error ? err.message : "Lỗi kết nối cơ sở dữ liệu."));
+      notify("Không tạo được bài học: " + (err instanceof Error ? err.message : "Lỗi kết nối cơ sở dữ liệu."));
     } finally {
       setIsCreatingAct(false);
     }

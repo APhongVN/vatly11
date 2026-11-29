@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -16,6 +16,9 @@ import { filterSubmissionsForStudentGroups } from "@/lib/group-submissions.mjs";
 import ActivityResources from "@/components/ActivityResources";
 import StudentPortalPreview from "@/components/StudentPortalPreview";
 import { QUESTION_TOPICS } from "@/lib/student-questions.mjs";
+import { notify, confirmAction } from "@/lib/notify";
+import StudentLabTab from "@/components/student/StudentLabTab";
+import StudentQuizzesTab from "@/components/student/StudentQuizzesTab";
 
 const attachmentHref = (value: string) => value.startsWith("http") || value.startsWith("blob:") ? value : `/api/files?bucket=${value.startsWith("chat/") || value.startsWith("submissions/") || value.startsWith("group-submissions/") || value.startsWith("group-rubrics/") ? "class-work" : "videos"}&path=${encodeURIComponent(value)}`;
 
@@ -116,9 +119,9 @@ export default function HocSinhPage() {
   const handleQuestionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (questionSubmitting) return;
-    if (!newQuestionTopic) { alert("Em hãy chọn một chủ đề cho câu hỏi."); return; }
-    if (newQuestionContent.trim().length < 5) { alert("Câu hỏi cần dài tối thiểu 5 ký tự."); return; }
-    if (questionFile && questionLink.trim()) { alert("Em chỉ đính kèm một tệp hoặc một liên kết."); return; }
+    if (!newQuestionTopic) { notify("Em hãy chọn một chủ đề cho câu hỏi."); return; }
+    if (newQuestionContent.trim().length < 5) { notify("Câu hỏi cần dài tối thiểu 5 ký tự."); return; }
+    if (questionFile && questionLink.trim()) { notify("Em chỉ đính kèm một tệp hoặc một liên kết."); return; }
     setQuestionSubmitting(true);
     try {
       let attachmentPath = "";
@@ -155,9 +158,10 @@ export default function HocSinhPage() {
       setNewQuestionContent("");
       setQuestionFile(null);
       setQuestionLink("");
+      notify("Đã gửi câu hỏi tới giáo viên.");
       await fetchMyQuestions();
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Không gửi được câu hỏi.");
+      notify(error instanceof Error ? error.message : "Không gửi được câu hỏi.");
     } finally {
       setQuestionSubmitting(false);
     }
@@ -525,113 +529,11 @@ export default function HocSinhPage() {
         )}
 
         {/* 3. TAB PHÒNG THÍ NGHIỆM ẢO TƯƠNG TÁC (VIRTUAL LAB) */}
-        {activeTab === 'lab' && (
-          <div className="space-y-6 animate-in fade-in">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 flex items-center gap-2">
-                  <Microscope className="w-8 h-8 text-indigo-600"/> Phòng Thí Nghiệm Ảo Tụ Điện
-                </h1>
-                <p className="text-xs text-slate-500 mt-1">
-                  Khảo sát mối quan hệ giữa điện tích Q và điện áp U, đo điện dung thực nghiệm C = (ε₀ · εr · S) / d và vẽ đường hồi quy.
-                </p>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200/90 shadow-sm">
-              <VirtualLab />
-            </div>
-          </div>
-        )}
+        {activeTab === 'lab' && <StudentLabTab />}
 
         {/* 4. TAB TRẮC NGHIỆM */}
         {activeTab === 'quizzes' && (
-          <div className="space-y-6 animate-in fade-in">
-            <div>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900">Bài tập Trắc nghiệm Tự luyện</h1>
-              <p className="text-xs text-slate-500 mt-1">Luyện tập câu hỏi trắc nghiệm khách quan có tính giờ và giải thích chi tiết.</p>
-            </div>
-
-            <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-              Mỗi bài trắc nghiệm chỉ được làm <strong>duy nhất 1 lần</strong>. Em hãy chắc chắn đã sẵn sàng trước khi bấm bắt đầu và không thoát ra giữa buổi làm bài.
-            </p>
-
-            {(() => {
-              const doneIds = new Set(myQuizSubs.map((s) => String(s.quiz_id)));
-              const pending = quizzes.filter((qz) => !doneIds.has(String(qz.id)));
-              const done = quizzes.filter((qz) => doneIds.has(String(qz.id)));
-              return (
-                <div className="space-y-8">
-                  <section>
-                    <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-                      <Target className="w-4 h-4 text-emerald-600" /> Chưa làm ({pending.length})
-                    </h2>
-                    {pending.length === 0 ? (
-                      <p className="mt-3 rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-400">Em đã hoàn thành toàn bộ bài trắc nghiệm. Tuyệt vời!</p>
-                    ) : (
-                      <div className="mt-3 grid md:grid-cols-2 gap-5">
-                        {pending.map((qz) => (
-                          <div key={qz.id} className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200/80 flex flex-col justify-between space-y-4 hover:shadow-md transition-all">
-                            <div className="space-y-2">
-                              <div className="flex justify-between items-start">
-                                <h3 className="font-bold text-base text-slate-900">{qz.title}</h3>
-                                <span className="text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-lg flex items-center gap-1">
-                                  <Clock className="w-3 h-3"/> {qz.time_limit} phút
-                                </span>
-                              </div>
-                              <p className="text-xs text-slate-500">Gắn với bài học số {qz.activity_id}</p>
-                              <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-500">Chỉ làm 1 lần</span>
-                            </div>
-                            <Link
-                              href={`/lam-bai?quiz=${qz.id}`}
-                              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl font-bold text-xs text-center shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-1.5"
-                            >
-                              Bắt đầu làm bài thi <ChevronRight className="w-4 h-4"/>
-                            </Link>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </section>
-
-                  <section>
-                    <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-                      <CheckCircle2 className="w-4 h-4 text-blue-600" /> Đã làm ({done.length})
-                    </h2>
-                    {done.length === 0 ? (
-                      <p className="mt-3 rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-400">Chưa có bài nào được nộp.</p>
-                    ) : (
-                      <div className="mt-3 grid md:grid-cols-2 gap-5">
-                        {done.map((qz) => {
-                          const sub = myQuizSubs.find((s) => String(s.quiz_id) === String(qz.id));
-                          return (
-                            <div key={qz.id} className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200/80 flex flex-col justify-between space-y-4">
-                              <div className="space-y-2">
-                                <div className="flex justify-between items-start">
-                                  <h3 className="font-bold text-base text-slate-900">{qz.title}</h3>
-                                  <span className="text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg flex items-center gap-1">
-                                    <Trophy className="w-3 h-3"/> {sub?.score ?? "—"} / 10
-                                  </span>
-                                </div>
-                                <p className="text-xs text-slate-500">Nộp lúc {sub?.created_at ? new Date(sub.created_at).toLocaleString("vi-VN") : "—"}</p>
-                              </div>
-                              <Link
-                                href={`/lam-bai?quiz=${qz.id}`}
-                                className="w-full border border-slate-300 text-slate-600 py-2.5 rounded-xl font-bold text-xs text-center transition-all flex items-center justify-center gap-1.5 cursor-not-allowed"
-                                title="Bài trắc nghiệm chỉ được làm 1 lần"
-                              >
-                                <Lock className="w-3.5 h-3.5"/> Đã nộp — xem lại kết quả
-                              </Link>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </section>
-                </div>
-              );
-            })()}
-          </div>
+          <StudentQuizzesTab quizzes={quizzes} attempts={myQuizSubs} />
         )}
 
         {/* 5. TAB KẾT QUẢ BÀI LÀM */}

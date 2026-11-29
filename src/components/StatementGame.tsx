@@ -14,18 +14,46 @@ export default function StatementGame({ statements, readOnly = false }: { statem
   const [correctCount, setCorrectCount] = useState(0);
   const [attemptCount, setAttemptCount] = useState(0);
   const [notice, setNotice] = useState("");
+  const [savedBest, setSavedBest] = useState<{ correctCount: number; score: number } | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+
+  /**
+   * Lưu kết quả lên máy chủ để giáo viên thấy trong Sổ tay & bằng chứng và
+   * báo cáo Excel. Chỉ gửi khi có tiến bộ; lỗi mạng không chặn việc học.
+   */
+  const persistScore = async (nextCorrect: number, nextAttempts: number) => {
+    if (readOnly || nextCorrect === 0) return;
+    const score = Math.round((nextCorrect / Math.max(1, nextAttempts)) * 100 * 100) / 100;
+    setSaveState("saving");
+    try {
+      const response = await fetch("/api/game-scores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ correctCount: nextCorrect, attemptCount: nextAttempts, score }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Chưa lưu được điểm.");
+      setSaveState("saved");
+      if (result.best) setSavedBest({ correctCount: Number(result.best.correct_count), score: Number(result.best.score) });
+    } catch {
+      setSaveState("error");
+    }
+  };
 
   const check = () => {
     if (selected === null || reason.trim().length < 5) { setNotice("Hãy chọn phát biểu và viết lí do (tối thiểu 5 ký tự) trước khi kiểm tra."); return; }
     const statement = statements.find((item) => item.id === selected);
     if (!statement) return;
     const isCorrect = statement.is_false;
-    setChecked(true); setCorrect(isCorrect); setAttemptCount((count) => count + 1);
-    if (isCorrect) setCorrectCount((count) => count + 1);
+    const nextCorrect = isCorrect ? correctCount + 1 : correctCount;
+    const nextAttempts = attemptCount + 1;
+    setChecked(true); setCorrect(isCorrect); setAttemptCount(nextAttempts);
+    if (isCorrect) setCorrectCount(nextCorrect);
     setNotice(isCorrect ? "Chính xác! Phát biểu này sai. Lý do: " + statement.explanation : "Chưa đúng. Phát biểu này đúng; hãy tìm phát biểu sai khác.");
+    void persistScore(nextCorrect, nextAttempts);
   };
   const next = () => { setSelected(null); setReason(""); setChecked(false); setCorrect(false); };
-  const reset = () => { setSelected(null); setReason(""); setChecked(false); setCorrect(false); setCorrectCount(0); setAttemptCount(0); setNotice(""); };
+  const reset = () => { setSelected(null); setReason(""); setChecked(false); setCorrect(false); setCorrectCount(0); setAttemptCount(0); setNotice(""); setSaveState("idle"); };
 
   if (statements.length === 0) return <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">Chưa có phát biểu nào. Dữ liệu sẽ được cập nhật sau khi giáo viên thêm nội dung.</div>;
 
@@ -63,6 +91,13 @@ export default function StatementGame({ statements, readOnly = false }: { statem
           <button type="button" onClick={reset} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><RotateCcw className="h-4 w-4" /> Làm lại từ đầu</button>
           <span className="ml-auto text-xs font-bold text-slate-600">Đúng: {correctCount} · Thử: {attemptCount}</span>
         </div>
+        {saveState !== "idle" && (
+          <p role="status" className={`text-[11px] font-semibold ${saveState === "error" ? "text-rose-600" : saveState === "saved" ? "text-emerald-700" : "text-slate-500"}`}>
+            {saveState === "saving" && "Đang lưu kết quả cho giáo viên…"}
+            {saveState === "saved" && `Đã lưu kết quả cho giáo viên${savedBest ? ` · Kỷ lục hiện tại: ${savedBest.correctCount} câu đúng` : ""}.`}
+            {saveState === "error" && "Chưa lưu được kết quả lên máy chủ. Kết quả vẫn hiển thị trên máy này."}
+          </p>
+        )}
         {notice ? <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 flex items-center gap-2"><Lightbulb className="h-4 w-4 text-amber-500" /> {notice}</p> : null}
         <div className="flex flex-wrap gap-2">
           <a href={PHET_SIM_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><ExternalLink className="h-3.5 w-3.5" /> Thực hành mô phỏng PhET</a>

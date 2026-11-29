@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { notify, confirmAction } from "@/lib/notify";
 import { Activity } from "@/lib/data/activities";
 import { getResourceDownloadName } from "@/lib/resource-download.mjs";
 import { loadPreviewResources, savePreviewResourceChanges } from "@/lib/preview-resource-storage";
@@ -233,7 +234,12 @@ export default function ResourceLibrary({ activities, previewMode = false }: { a
     }
   };
   const remove = async (item: Resource) => {
-    if (!window.confirm(`Xóa “${item.title}” khỏi kho?`)) return;
+    if (!await confirmAction({
+      title: `Xóa “${item.title}” khỏi kho?`,
+      body: "Học liệu sẽ bị gỡ khỏi kho dùng chung. Tệp đã tải lên vẫn nằm trong Storage để cô kiểm tra lại nếu cần.",
+      confirmLabel: "Xóa học liệu",
+      danger: true,
+    })) return;
     if (previewMode) {
       setResources((current) => current.filter((resource) => resource.id !== item.id));
       setNotice(`Đã xóa thử “${item.title}” khỏi kho mẫu.`);

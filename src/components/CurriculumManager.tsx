@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { notify, confirmAction } from "@/lib/notify";
 import { ACTIVITIES } from "@/lib/data/activities";
 import {
   BookOpen,
@@ -237,7 +238,12 @@ export default function CurriculumManager({ previewMode = false }: { previewMode
       setNotice("Đã xóa môn học trong phiên xem trước; các bài vẫn được giữ để gán lại.");
       return;
     }
-    if (saving || !window.confirm(`Xóa môn “${course.title}”? Chương và bài hiện có sẽ không bị xóa, nhưng sẽ trở thành chưa gán.`)) return;
+    if (saving || !await confirmAction({
+      title: `Xóa môn “${course.title}”?`,
+      body: "Chương và bài hiện có sẽ không bị xóa, nhưng sẽ trở thành chưa gán môn.",
+      confirmLabel: "Xóa môn",
+      danger: true,
+    })) return;
     setSaving(true); resetMessages();
     const { error: deleteError } = await supabase.from("courses").delete().eq("id", course.id);
     if (deleteError) setError(`Không xóa được môn học: ${deleteError.message}`);
@@ -252,7 +258,12 @@ export default function CurriculumManager({ previewMode = false }: { previewMode
       setNotice("Đã xóa chương trong phiên xem trước; các bài vẫn được giữ để gán lại.");
       return;
     }
-    if (saving || !window.confirm(`Xóa chương “${chapter.title}”? Các bài trong chương vẫn được giữ, nhưng sẽ trở thành chưa gán.`)) return;
+    if (saving || !await confirmAction({
+      title: `Xóa chương “${chapter.title}”?`,
+      body: "Các bài trong chương vẫn được giữ, nhưng sẽ trở thành chưa gán chương.",
+      confirmLabel: "Xóa chương",
+      danger: true,
+    })) return;
     setSaving(true); resetMessages();
     const { error: deleteError } = await supabase.from("chapters").delete().eq("id", chapter.id);
     if (deleteError) setError(`Không xóa được chương: ${deleteError.message}`);

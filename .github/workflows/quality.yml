@@ -31,3 +31,41 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://build-placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: build-placeholder-anon-key
           GEMINI_API_KEY: build-placeholder-gemini-key
+
+  # E2E smoke test chỉ chạy khi repo có secrets tài khoản thật, tránh đỏ CI.
+  e2e-smoke:
+    runs-on: ubuntu-latest
+    needs: validate
+    if: ${{ secrets.E2E_TEACHER_EMAIL != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save @playwright/test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.E2E_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.E2E_SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.E2E_GEMINI_API_KEY }}
+          STUDENT_AUTH_EMAIL_DOMAIN: ${{ secrets.E2E_STUDENT_AUTH_EMAIL_DOMAIN }}
+      - run: npm run test:e2e
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_TEACHER_EMAIL: ${{ secrets.E2E_TEACHER_EMAIL }}
+          E2E_TEACHER_PASSWORD: ${{ secrets.E2E_TEACHER_PASSWORD }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.E2E_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.E2E_SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.E2E_GEMINI_API_KEY }}
+          STUDENT_AUTH_EMAIL_DOMAIN: ${{ secrets.E2E_STUDENT_AUTH_EMAIL_DOMAIN }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

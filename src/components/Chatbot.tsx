@@ -134,6 +134,12 @@ export default function Chatbot({ initiallyOpen = false }: { initiallyOpen?: boo
     setError("");
     setLoading(true);
 
+    // Chèn trước một bong bóng trợ lý rỗng rồi cập nhật dần từng đoạn stream,
+    // nhờ vậy câu trả lời hiện ra tức thì thay vì chờ toàn bộ.
+    const placeholderIndex = nextMessages.length;
+    setMessages((current) => [...current, { role: "assistant", text: "" }]);
+    let streamedText = "";
+
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -143,13 +149,59 @@ export default function Chatbot({ initiallyOpen = false }: { initiallyOpen?: boo
           context: { pathname: window.location.pathname, search: window.location.search },
           attachments: pendingImage ? [{ mimeType: pendingImage.mimeType, data: pendingImage.data }] : [],
           fileText: pendingFileText,
+          stream: true,
         }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Trợ lý chưa trả lời được.");
-      setMessages((current) => [...current, { role: "assistant", text: data.reply }]);
-      clearPending();
+
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok || !contentType.includes("text/event-stream")) {
+        // Máy chủ trả JSON (lỗi hoặc không hỗ trợ stream): dùng đường dự phòng.
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Trợ lý chưa trả lời được.");
+        streamedText = String(data.reply || "");
+        setMessages((current) => current.map((message, index) => index === placeholderIndex ? { ...message, text: streamedText } : message));
+        clearPending();
+        return;
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("Trình duyệt không đọc được luồng trả lời.");
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let streamError = "";
+
+      const applyEvent = (raw: string) => {
+        for (const line of raw.split("\n")) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith("data:")) continue;
+          let event: { type?: string; text?: string; error?: string };
+          try { event = JSON.parse(trimmed.slice(5).trim()); } catch { continue; }
+          if (event.type === "chunk" && event.text) {
+            streamedText += event.text;
+            setMessages((current) => current.map((message, index) => index === placeholderIndex ? { ...message, text: streamedText } : message));
+          } else if (event.type === "error") {
+            streamError = event.error || "Trợ lý chưa trả lời được.";
+          }
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const boundary = buffer.lastIndexOf("\n\n");
+        if (boundary === -1) continue;
+        applyEvent(buffer.slice(0, boundary));
+        buffer = buffer.slice(boundary + 2);
+      }
+      if (buffer.trim()) applyEvent(buffer);
+
+      if (streamError) throw new Error(streamError);
+      if (streamedText.trim()) clearPending();
+      else throw new Error("Trợ lý không trả lời được. Em thử gửi lại nhé.");
     } catch (sendError) {
+      // Bỏ bong bóng rỗng nếu không có chữ nào để không để lại tin nhắn trống.
+      setMessages((current) => current.filter((message, index) => index !== placeholderIndex || Boolean(message.text.trim())));
       setError(sendError instanceof Error ? sendError.message : "Mất kết nối. Em thử gửi lại nhé.");
     } finally {
       setLoading(false);

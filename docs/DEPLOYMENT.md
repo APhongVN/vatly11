@@ -143,4 +143,93 @@ npm audit --audit-level=high
 
 > **Ghi chú về `npm audit`:** 3 advisory hiện có (`vitest`, `tinypool`, `@vitest/mocker`) đều nằm trong nhóm **devDependencies** (bộ công cụ test, không chạy trên production). `vitest` có 2 critical là do bản 3.2.7; nâng lên vitest 4.x (breaking) sẽ hết — không cấp bách vì không ảnh hưởng code học sinh/giáo viên.
 
+## Mục 15: nhật ký đổi mật khẩu giáo viên
+
+Đổi mật khẩu giáo viên **phải đi qua máy chủ** (`POST /api/teacher/update-password`) để hệ thống biết
+tài khoản nào đã đổi, khi nào và bao nhiêu lần. Trước đây thao tác chỉ xảy ra ở trình duyệt nên máy
+chủ không có dấu vết nào để kiểm tra khi một giáo viên khác dùng chung hệ thống.
+
+Áp dụng migration mới trước khi dùng chức năng:
+
+```text
+supabase/migrations/20261107000100_password_audit_log.sql
+```
+
+Nội dung:
+
+| Thay đổi | Mục đích |
+| --- | --- |
+| `profiles.password_changed_at` | Mốc thời gian do máy chủ xác nhận, không do trình duyệt tự khai |
+| `profiles.password_changed_by` | Ai đã đổi mật khẩu (tự đổi hay quản trị cấp lại) |
+| `profiles.password_change_count` | Số lần đổi, để phát hiện bất thường |
+| `password_audit_log` (bảng mới) | Nhật ký một dòng mỗi lần đổi, RLS: người dùng đọc được bản ghi của mình, service_role ghi |
+
+Luồng máy chủ khi đổi mật khẩu:
+
+1. `authorizeApi(["teacher"])` — chỉ giáo viên đã đăng nhập, kèm rate limit bucket `account-password`.
+2. Xác minh mật khẩu hiện tại bằng `signInWithPassword` với email của giáo viên.
+3. Đổi mật khẩu qua `auth.updateUser`, rồi ghi `profiles` (mốc thời gian + người đổi + số lần) và
+   `password_audit_log`.
+4. Gọi `signOut({ scope: "others" })` để **thu hồi refresh token của thiết bị khác**. Máy khác phải
+   đăng nhập lại bằng mật khẩu mới, nên đổi mật khẩu có hiệu lực tức thì.
+5. `GET /api/teacher/update-password` trả trạng thái bảo mật (lần đổi gần nhất, số ngày, khuyến nghị
+   đổi định kỳ 180 ngày) để tab **Đổi mật khẩu** hiển thị đúng dữ liệu do máy chủ ghi.
+
+Kiểm tra nhanh sau khi áp dụng:
+
+```sql
+SELECT id, password_changed_at, password_change_count
+FROM public.profiles WHERE role = 'teacher';
+
+SELECT user_id, reason, created_at
+FROM public.password_audit_log ORDER BY created_at DESC LIMIT 5;
+```
+
+## Mục 16: điểm trò chơi phát biểu
+
+`/api/game-scores` là nơi duy nhất ghi/đọc bảng `game_scores`. Học sinh chỉ ghi được dòng của mình
+(RLS + kiểm tra `auth_user_id`), mỗi em giữ **kết quả tốt nhất**; giáo viên đọc toàn bộ để đối chiếu.
+
+- Học sinh: `StatementGame` gửi kết quả mỗi lần bấm "Kiểm tra" khi có tiến bộ.
+- Giáo viên: tab **Sổ tay & bằng chứng** có nút *Điểm trò chơi* mở bảng xếp hạng nhanh.
+- Báo cáo Excel: thêm sheet **Trò chơi phát biểu** với câu đúng, số lần thử, điểm và thời điểm.
+
+## Streaming chatbot
+
+`POST /api/chat` hỗ trợ SSE khi body có `stream: true`:
+
+- Máy chủ gọi `ai.models.generateContentStream` và phát `data: {"type":"chunk","text":...}`.
+- Kết thúc bằng `{"type":"done"}`, lỗi bằng `{"type":"error"}`.
+- `Chatbot.tsx` đọc stream và cập nhật dần bong bóng trả lời; nếu máy chủ trả JSON (không stream)
+  thì tự dùng đường dự phòng nên không mất chức năng.
+
+## Kiểm thử tự động
+
+| Lệnh | Nội dung |
+| --- | --- |
+| `npm run test:content` | Kiểm tra nội dung chương trình + nút hành động |
+| `npm run test:unit` | Vitest: unit + integration test API routes (mock Supabase/Gemini) |
+| `npm run test:e2e:install` | Cài Playwright + Chromium (một lần) |
+| `npm run test:e2e` | Smoke test 3 luồng: học sinh đăng nhập, giáo viên mở cổng, đổi mật khẩu |
+
+Integration test hiện có: `/api/quiz-submit`, `/api/grade`, `/api/chat`, `/api/game-scores`,
+`/api/auth/student-login`. Toàn bộ dùng `tests/support/supabase-mock.ts` nên không cần mạng.
+
+E2E cần biến `E2E_TEACHER_EMAIL` và `E2E_TEACHER_PASSWORD` (tài khoản thật trong Supabase của cô);
+thiếu biến thì test tự bỏ qua thay vì báo đỏ.
+
+## Content-Security-Policy
+
+`next.config.js` gắn CSP cho mọi route, đọc URL Supabase từ biến môi trường nên không hard-code
+project. Các nguồn được mở:
+
+- `connect-src`: Supabase (https + wss), Gemini, Google Fonts
+- `frame-src`: YouTube, YouTube-nocookie, PhET, Google Docs/Drive
+- `style-src`/`font-src`: self + KaTeX (bundle) + Google Fonts
+- `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`
+
+Kèm `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`
+và tắt header `X-Powered-By`. Nếu thêm dịch vụ ngoài mới, cập nhật đúng directive thay vì nới lỏng
+toàn bộ CSP.
+
 Sau khi migration và biến môi trường được áp dụng, thử với một tài khoản giáo viên thật và hai học sinh trên cửa sổ thường/ẩn danh: đăng nhập, đổi mật khẩu lần đầu, mở lại browser, logout, tạo hồ sơ, nhập lô có một dòng lỗi, đăng nhập từng học sinh, xác nhận API từ tài khoản khác bị chặn. Các tài khoản kiểm thử phải được tạo/xác minh trong chính Supabase của chủ dự án; mã nguồn không chứa mật khẩu mẫu. Kiểm tra key chỉ bằng trạng thái HTTP, không in hoặc sao chép secret ra log.

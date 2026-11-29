@@ -1,0 +1,23 @@
+﻿)}
+
+{/* 3. TAB PHÒNG THÍ NGHIỆM ẢO TƯƠNG TÁC (VIRTUAL LAB) */}
+{activeTab === 'lab' && (
+  <div className="space-y-6 animate-in fade-in">
+    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 flex items-center gap-2">
+          <Microscope className="w-8 h-8 text-indigo-600"/> Phòng Thí Nghiệm Ảo Tụ Điện
+        </h1>
+        <p className="text-xs text-slate-500 mt-1">
+          Khảo sát mối quan hệ giữa điện tích Q và điện áp U, đo điện dung thực nghiệm C = (ε₀ · εr · S) / d và vẽ đường hồi quy.
+        </p>
+      </div>
+    </div>
+
+    <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200/90 shadow-sm">
+      <VirtualLab />
+    </div>
+  </div>
+)}
+
+{/* 4. TAB TRẮC NGHIỆM */}

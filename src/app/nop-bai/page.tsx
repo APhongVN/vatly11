@@ -8,6 +8,7 @@ import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 
 import { normalizeSubmissionFileUrl } from "@/lib/submission-validation";
+import { notify, confirmAction } from "@/lib/notify";
 import {
   CheckCircle2, ArrowLeft, UploadCloud, FileText, Microscope,
   Loader2, AlertCircle, Edit3, Send, User,
@@ -69,18 +70,18 @@ function NopBaiContent() {
     const finalStudentName = selectedStudent.trim();
 
     if (!studentId || !finalStudentName) {
-      alert("Vui lòng đăng nhập bằng tài khoản học sinh đã được liên kết với danh sách lớp.");
+      notify("Vui lòng đăng nhập bằng tài khoản học sinh đã được liên kết với danh sách lớp.");
       setLoading(false);
       return;
     }
     if (!currentActivityData || currentActivityData.status !== "available" || currentActivityData.accepting_submissions === false || (currentActivityData.deadline && new Date(currentActivityData.deadline).getTime() < Date.now())) {
-      alert("Hoạt động chưa mở nhận bài hoặc đã quá hạn.");
+      notify("Hoạt động chưa mở nhận bài hoặc đã quá hạn.");
       setLoading(false);
       return;
     }
 
     if (!textAnswer.trim() && !file && !externalLink) {
-      alert("Vui lòng nhập nội dung bài giải hoặc tải tệp/liên kết trước khi nộp.");
+      notify("Vui lòng nhập nội dung bài giải hoặc tải tệp/liên kết trước khi nộp.");
       setLoading(false);
       return;
     }
@@ -101,7 +102,7 @@ function NopBaiContent() {
           throw uploadError;
         }
       } catch (upErr) {
-        alert(upErr instanceof Error ? upErr.message : "Không tải được tệp bài làm lên hệ thống.");
+        notify(upErr instanceof Error ? upErr.message : "Không tải được tệp bài làm lên hệ thống.");
         setLoading(false);
         return;
       }
@@ -111,7 +112,7 @@ function NopBaiContent() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user || (finalFileUrl && !normalizeSubmissionFileUrl(finalFileUrl, user.id))) {
       if (uploadedUrl) await supabase.storage.from("class-work").remove([uploadedUrl]);
-      alert("Liên kết/tệp nộp bài không hợp lệ. Chỉ nhận đường dẫn tệp của em hoặc link http(s).");
+      notify("Liên kết/tệp nộp bài không hợp lệ. Chỉ nhận đường dẫn tệp của em hoặc link http(s).");
       setLoading(false);
       return;
     }
@@ -126,7 +127,7 @@ function NopBaiContent() {
       setSuccess(true);
     } else {
       if (uploadedUrl) await supabase.storage.from("class-work").remove([uploadedUrl]);
-      alert("Lỗi nộp bài: " + (result.error || "Không thể lưu bài làm."));
+      notify("Lỗi nộp bài: " + (result.error || "Không thể lưu bài làm."));
     }
     setLoading(false);
   };

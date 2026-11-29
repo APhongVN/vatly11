@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "katex/dist/katex.min.css";
 import ChatbotLoader from "@/components/ChatbotLoader";
+import FeedbackProvider from "@/components/ui/FeedbackProvider";
 
 export const metadata: Metadata = {
   title: "Vật lí - Tụ điện",
@@ -12,8 +13,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="vi">
       <body>
-        {children}
-        <ChatbotLoader />
+        <FeedbackProvider>
+          {children}
+          <ChatbotLoader />
+        </FeedbackProvider>
       </body>
     </html>
   );

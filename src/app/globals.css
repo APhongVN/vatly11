@@ -155,3 +155,67 @@ body {
   }
   .student-credentials-no-print { display: none !important; }
 }
+
+/* ===== CHUYỂN ĐỘNG GIAO DIỆN DÙNG CHUNG ===== */
+
+/*
+ * Nhiều màn hình đã dùng class `animate-in fade-in` (quy ước của tailwindcss-animate
+ * nhưng dự án không cài plugin này), nên trước đây hiệu ứng không chạy. Khai báo
+ * tường minh ở đây để mọi tab/cổng có chuyển động vào khung nhất quán.
+ */
+@keyframes ui-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ui-fade-in-up {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes ui-toast-in {
+  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes ui-modal-in {
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes ui-sheen {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes ui-pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, .35); }
+  70% { box-shadow: 0 0 0 12px rgba(37, 99, 235, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-in { animation: ui-fade-in-up 420ms cubic-bezier(.22,.68,.24,1) both; }
+  .animate-in.fade-in { animation-name: ui-fade-in; }
+  .animate-in.fade-in.slide-in-from-bottom-2 { animation-name: ui-fade-in-up; }
+  .feedback-toast-in { animation: ui-toast-in 280ms cubic-bezier(.22,.68,.24,1) both; }
+  .feedback-modal-in { animation: ui-modal-in 300ms cubic-bezier(.22,.68,.24,1) both; }
+  .ui-hover-lift { transition: transform 260ms cubic-bezier(.22,.68,.24,1), box-shadow 260ms ease; }
+  .ui-hover-lift:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -18px rgba(15, 23, 42, .35); }
+  .ui-stagger > * { animation: ui-fade-in-up 460ms cubic-bezier(.22,.68,.24,1) both; }
+  .ui-stagger > *:nth-child(2) { animation-delay: 60ms; }
+  .ui-stagger > *:nth-child(3) { animation-delay: 120ms; }
+  .ui-stagger > *:nth-child(4) { animation-delay: 180ms; }
+  .ui-stagger > *:nth-child(5) { animation-delay: 240ms; }
+  .ui-stagger > *:nth-child(6) { animation-delay: 300ms; }
+  .ui-shimmer {
+    background-image: linear-gradient(100deg, rgba(226,232,240,.35) 20%, rgba(148,163,184,.45) 40%, rgba(226,232,240,.35) 60%);
+    background-size: 200% 100%;
+    animation: ui-sheen 1.4s linear infinite;
+  }
+  .ui-pulse-ring { animation: ui-pulse-ring 2.2s ease-out infinite; }
+}
+
+/* Người dùng cần giảm chuyển động: bỏ hết animation do lớp trên thêm vào. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-in,
+  .feedback-toast-in,
+  .feedback-modal-in,
+  .ui-stagger > * { animation: none !important; }
+  .ui-hover-lift:hover { transform: none; }
+}
