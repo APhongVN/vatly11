@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { geminiKeyPoolStatus } from "@/lib/gemini-keys";
 
 // Liveness + dependency probe. Always returns HTTP 200 while the app itself is
 // up (so a load balancer keeps the service attached); the `status` field and
@@ -44,9 +45,14 @@ async function probeSupabase(): Promise<Dependency> {
 }
 
 function checkGemini(): Dependency {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return { name: "gemini", status: "missing", detail: "GEMINI_API_KEY not set" };
-  return { name: "gemini", status: "configured" };
+  // Chỉ báo số lượng key + số key đang dùng được; tuyệt đối không trả giá trị key.
+  const pool = geminiKeyPoolStatus();
+  if (pool.total === 0) return { name: "gemini", status: "missing", detail: "Chưa cấu hình GEMINI_API_KEY / GEMINI_API_KEYS" };
+  return {
+    name: "gemini",
+    status: "configured",
+    detail: `${pool.available}/${pool.total} key sẵn sàng${pool.coolingDown ? `, ${pool.coolingDown} key đang cooldown do hết hạn mức` : ""}`,
+  };
 }
 
 export async function GET() {

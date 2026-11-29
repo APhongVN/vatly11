@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { authorizeApi } from "@/lib/api-security";
 import { readBoundedRequestText } from "@/lib/read-bounded-request.mjs";
-import { GEMINI_MODELS } from "@/lib/gemini-config";
+import { geminiKeyModelPlan } from "@/lib/gemini-config";
+import { coolDownGeminiKey, hasGeminiKey } from "@/lib/gemini-keys";
 import { logGeminiUsage } from "@/lib/gemini-usage";
 import { getChatActivityId, isStudentTaskAwaitingWork } from "@/lib/chat-context.mjs";
 
@@ -32,11 +33,11 @@ const encoder = new TextEncoder();
  * Nhờ vậy câu trả lời hiện dần (giống ChatGPT) thay vì chờ 3–8 giây một lần.
  */
 function streamChatReply({
-  ai,
+  plan,
   contents,
   systemInstruction,
 }: {
-  ai: GoogleGenAI;
+  plan: Array<{ keyIndex: number; apiKey: string; model: string }>;
   contents: Array<{ role: string; parts: Array<Record<string, unknown>> }>;
   systemInstruction: string;
 }) {
@@ -44,8 +45,10 @@ function streamChatReply({
     async start(controller) {
       const send = (payload: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
       let finished = false;
-      for (const model of GEMINI_MODELS) {
+      for (const attempt of plan) {
+        const { model, apiKey, keyIndex } = attempt;
         try {
+          const ai = new GoogleGenAI({ apiKey });
           const response = await ai.models.generateContentStream({
             model,
             contents,
@@ -58,7 +61,7 @@ function streamChatReply({
               wroteAny = true;
               send({ type: "chunk", text });
             }
-            if (chunk.usageMetadata) logGeminiUsage("chat", model, chunk.usageMetadata);
+            if (chunk.usageMetadata) logGeminiUsage("chat", `${model}#key${keyIndex}`, chunk.usageMetadata);
           }
           if (wroteAny) {
             send({ type: "done", model });
@@ -66,7 +69,9 @@ function streamChatReply({
             break;
           }
         } catch {
-          console.error("Gemini chat stream failed", { model });
+          // Key hết quota: cho nghỉ để request sau xoay sang key khác.
+          coolDownGeminiKey({ apiKey });
+          console.error("Gemini chat stream failed", { model, keyIndex });
         }
       }
       if (!finished) {
@@ -89,8 +94,8 @@ function streamChatReply({
 export async function POST(request: Request) {
   const access = await authorizeApi(["teacher", "student"], 12, "chat");
   if ("response" in access) return access.response;
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const plan = geminiKeyModelPlan();
+  if (plan.length === 0) {
     return NextResponse.json({ error: "Trợ lý AI chưa được cấu hình. Em hãy báo giáo viên." }, { status: 503 });
   }
 
@@ -193,7 +198,6 @@ export async function POST(request: Request) {
       }
     }
     const systemInstruction = `${SYSTEM_INSTRUCTION}\n\nNgữ cảnh nhiệm vụ do máy chủ kiểm tra: ${taskContext}`;
-    const ai = new GoogleGenAI({ apiKey });
     const contents = messages.map((message, index) => {
       const parts: Array<Record<string, unknown>> = [{ text: message.content }];
       // Đính ảnh/tài liệu vào câu hỏi mới nhất của người dùng.
@@ -209,11 +213,13 @@ export async function POST(request: Request) {
     // ReadableStream; nếu client không hỗ trợ (hoặc gọi bằng fetch thường), máy
     // chủ vẫn trả JSON một lần khi tham số `stream` không được bật.
     if (parsed.stream === true) {
-      return streamChatReply({ ai, contents, systemInstruction });
+      return streamChatReply({ plan, contents, systemInstruction });
     }
 
-    for (const model of GEMINI_MODELS) {
+    for (const attempt of plan) {
+      const { model, apiKey, keyIndex } = attempt;
       try {
+        const ai = new GoogleGenAI({ apiKey });
         const response = await ai.models.generateContent({
           model,
           contents,
@@ -224,11 +230,12 @@ export async function POST(request: Request) {
           },
         });
 
-        logGeminiUsage("chat", model, response.usageMetadata);
+        logGeminiUsage("chat", `${model}#key${keyIndex}`, response.usageMetadata);
         const reply = response.text?.trim();
         if (reply) return NextResponse.json({ reply });
       } catch {
-        console.error("Gemini chat request failed", { model });
+        coolDownGeminiKey({ apiKey });
+        console.error("Gemini chat request failed", { model, keyIndex });
       }
     }
 

@@ -18,8 +18,11 @@ export async function POST(request: Request) {
     if (!studentId && (username.length < 3 || username.length > 32)) {
       return NextResponse.json({ error: "Hãy chọn tên của em trong danh sách lớp." }, { status: 400, headers: noStore });
     }
-    if (password.length < 8 || password.length > 128) {
-      return NextResponse.json({ error: "Mật khẩu không đúng định dạng." }, { status: 401, headers: noStore });
+    // Độ dài phải khớp với mật khẩu thực tế được cấp: mật khẩu tạm do giáo viên
+    // cấp là 6 chữ số (generateTemporaryStudentPassword), trước đây kiểm tra
+    // `< 8` làm MỌI học sinh đang dùng mật khẩu tạm bị trả 401 dù nhập đúng.
+    if (password.length < 6 || password.length > 128) {
+      return NextResponse.json({ error: "Mật khẩu cần từ 6 đến 128 ký tự." }, { status: 401, headers: noStore });
     }
     if (!className || className.length > 40) {
       return NextResponse.json({ error: "Hãy chọn lớp trước khi đăng nhập." }, { status: 400, headers: noStore });
@@ -69,7 +72,25 @@ export async function POST(request: Request) {
     const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
     if (signInError || !signedIn.user) {
       if (!signInError) await supabase.auth.signOut();
-      return NextResponse.json({ error: "Tên đăng nhập hoặc mật khẩu không đúng." }, { status: 401, headers: noStore });
+      // Phân biệt lỗi để giáo viên biết phải làm gì. Trước đây mọi trường hợp đều
+      // trả cùng một câu "không đúng", nên lỗi cấu hình (tài khoản bị khóa, email
+      // chưa xác nhận) trông giống hệt sai mật khẩu và rất khó tìm ra.
+      const code = String((signInError as { code?: string } | null)?.code || "").toLowerCase();
+      const message = String(signInError?.message || "").toLowerCase();
+      const needsConfirm = message.includes("confirm") || code.includes("email_not_confirmed");
+      const wrongPassword = message.includes("invalid") || code.includes("invalid_credentials");
+      const unconfigured = message.includes("api key") || message.includes("fetch") || code.includes("unexpected_failure");
+      console.warn("student-login failed", { code: code || "unknown", needsConfirm, wrongPassword, unconfigured });
+      return NextResponse.json({
+        error: needsConfirm
+          ? "Tài khoản học sinh chưa được xác nhận email. Giáo viên hãy cấp lại tài khoản cho em."
+          : unconfigured
+            ? "Máy chủ chưa cấu hình đúng Supabase Auth. Hãy báo giáo viên kiểm tra biến môi trường."
+            : wrongPassword
+              ? "Mật khẩu chưa đúng. Em hãy nhập lại đúng mật khẩu được cô cấp (6 chữ số)."
+              : "Không đăng nhập được. Hãy kiểm tra lại tên, lớp và mật khẩu rồi thử lại.",
+        ...(code ? { code } : {}),
+      }, { status: 401, headers: noStore });
     }
     // Nếu học sinh đăng nhập đúng (mật khẩu khớp) nhưng auth_user_id trong DB còn là bản cũ
     // (do giáo viên cấp lại tài khoản), đồng bộ lại liên kết để tránh báo "sai" một cách oan (mục 5).

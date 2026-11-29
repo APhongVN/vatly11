@@ -82,6 +82,36 @@ describe("POST /api/auth/student-login", () => {
     expect(payload.student.username).toBe("nguyenan");
   });
 
+  // Regression: mật khẩu tạm do giáo viên cấp là 6 CHỮ SỐ, nhưng route từng chặn
+  // `< 8` ký tự nên MỌI học sinh dùng mật khẩu tạm bị 401 dù nhập đúng.
+  it("chấp nhận mật khẩu tạm 6 chữ số và gọi tới Supabase Auth", async () => {
+    const signInSpy = vi.fn(async (_credentials: { email: string; password: string }) => ({ data: { user: { id: "u-1" } }, error: null }));
+    const mock = createSupabaseMock({
+      students: [{ data: { id: "st1", full_name: "Lê Bình", class_name: "11A1", auth_user_id: "u-1", username: "lebình", login_email: null } }],
+      profiles: [{ data: { role: "student", must_change_password: true } }],
+    });
+    mock.client.rpc = async () => ({ data: true, error: null });
+    adminClientMock.mockReturnValue(mock.client);
+    const serverMock = createSupabaseMock({});
+    (serverMock.client.auth as unknown as { signInWithPassword: unknown }).signInWithPassword = signInSpy;
+    serverClientMock.mockResolvedValue(serverMock.client);
+
+    const { POST } = await import("@/app/api/auth/student-login/route");
+    const response = (await POST(loginRequest({ studentId: "st1", password: "482913", className: "11A1" }) as never))!;
+    expect(response.status).toBe(200);
+    expect(signInSpy).toHaveBeenCalledTimes(1);
+    expect(signInSpy.mock.calls[0][0]).toMatchObject({ password: "482913" });
+  });
+
+  it("vẫn từ chối mật khẩu dưới 6 ký tự", async () => {
+    const mock = createSupabaseMock({});
+    mock.client.rpc = async () => ({ data: true, error: null });
+    adminClientMock.mockReturnValue(mock.client);
+    const { POST } = await import("@/app/api/auth/student-login/route");
+    const response = (await POST(loginRequest({ studentId: "abc", password: "1234", className: "11A1" }) as never))!;
+    expect(response.status).toBe(401);
+  });
+
   it("trả 429 khi vượt giới hạn thử theo địa chỉ mạng", async () => {
     const mock = createSupabaseMock({});
     mock.client.rpc = async () => ({ data: false, error: null });

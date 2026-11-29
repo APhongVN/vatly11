@@ -2,18 +2,16 @@ import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { authorizeApi } from "@/lib/api-security";
 import { readBoundedRequestText } from "@/lib/read-bounded-request.mjs";
-import { GEMINI_MODELS } from "@/lib/gemini-config";
+import { geminiKeyModelPlan } from "@/lib/gemini-config";
+import { coolDownGeminiKey, hasGeminiKey } from "@/lib/gemini-keys";
 import { logGeminiUsage } from "@/lib/gemini-usage";
-
-const MODELS = GEMINI_MODELS;
 
 export async function POST(req: Request) {
   // OCR (trích chữ từ ảnh) giờ chỉ còn ở tab giáo viên (tab Chấm từ ảnh).
   // Học sinh đã bỏ OCR ở trang nộp bài nên khóa với học sinh cho gọn.
   const access = await authorizeApi(["teacher"], 10, "ocr");
   if ("response" in access) return access.response;
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "Dịch vụ OCR chưa được cấu hình." }, { status: 503 });
+  if (!hasGeminiKey()) return NextResponse.json({ error: "Dịch vụ OCR chưa được cấu hình." }, { status: 503 });
   try {
     if (Number(req.headers.get("content-length") || 0) > 12_500_000) {
       return NextResponse.json({ error: "Ảnh vượt quá dung lượng cho phép (tối đa khoảng 8 MB)." }, { status: 413 });
@@ -27,8 +25,6 @@ export async function POST(req: Request) {
     }
 
     const cleanBase64 = imageData.replace(/^data:image\/\w+;base64,/, "");
-    const ai = new GoogleGenAI({ apiKey });
-
     const ocrPrompt = `Bạn là chuyên gia nhận diện chữ viết tay và bài thi môn Vật lí.
 Hãy trích xuất toàn bộ văn bản từ bức ảnh bài làm này.
 Quy tắc:
@@ -38,7 +34,9 @@ Quy tắc:
 4. Nếu ảnh quá mờ hoặc không có chữ, hãy ghi chú rõ '[Ảnh không thể đọc được nội dung]'.`;
 
     let lastError: any = null;
-    for (const model of MODELS) {
+    for (const attempt of geminiKeyModelPlan()) {
+      const { model, apiKey, keyIndex } = attempt;
+      const ai = new GoogleGenAI({ apiKey });
       try {
         const response = await ai.models.generateContent({
           model,
@@ -62,14 +60,15 @@ Quy tắc:
           },
         });
 
-        logGeminiUsage("ocr", model, response.usageMetadata);
+        logGeminiUsage("ocr", `${model}#key${keyIndex}`, response.usageMetadata);
         const text = response.text || "";
         if (text) {
           return NextResponse.json({ text, model });
         }
       } catch (error: any) {
         lastError = error;
-        console.warn(`OCR model ${model} error:`, error.message);
+        coolDownGeminiKey({ apiKey });
+        console.warn(`OCR ${model} (key ${keyIndex}) error:`, error?.message);
         continue;
       }
     }

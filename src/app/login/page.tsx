@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, ArrowLeft, Sparkles, Users } from "lucide-react";
+import { Lock, Mail, ArrowLeft, Sparkles, Users, Eye, EyeOff, CircleAlert, ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 type ClassStudent = { id: string; name: string; code?: string };
@@ -10,13 +10,17 @@ type ClassGroup = { name: string; students: ClassStudent[] };
 
 const REMEMBER_KEY = "vatly11_last_login_choice";
 
+/** Thông báo lỗi có cấu trúc để người dùng biết chính xác phải làm gì. */
+type LoginError = { title: string; detail: string; hint?: string } | null;
+
 export default function LoginPage() {
   const [role, setRole] = useState<"teacher" | "student">("teacher");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<LoginError>(null);
   const [classes, setClasses] = useState<ClassGroup[]>([]);
   const [selectedClass, setSelectedClass] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState("");
@@ -50,7 +54,7 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setError("");
+    setError(null);
     try {
       if (role === "student") {
         if (!selectedClass) throw new Error("Em hãy chọn lớp của mình trước khi đăng nhập.");
@@ -61,7 +65,18 @@ export default function LoginPage() {
           body: JSON.stringify({ studentId: selectedStudentId, password, className: selectedClass }),
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Tên hoặc mật khẩu không đúng.");
+        if (!response.ok) {
+          // Hiển thị đúng nguyên nhân máy chủ trả về (sai mật khẩu / chưa xác nhận / cấu hình).
+          setError({
+            title: "Chưa đăng nhập được",
+            detail: result.error || "Tên hoặc mật khẩu không đúng.",
+            hint: response.status === 429
+              ? "Em đã thử quá nhiều lần. Hãy chờ khoảng 10 phút rồi thử lại."
+              : "Mật khẩu tạm do cô cấp gồm 6 chữ số. Nếu vẫn lỗi, em báo cô cấp lại.",
+          });
+          setLoading(false);
+          return;
+        }
         localStorage.setItem("student_session", JSON.stringify(result.student));
         localStorage.setItem(REMEMBER_KEY, JSON.stringify({ role: "student", className: selectedClass, studentId: selectedStudentId }));
         if (result.mustChangePassword) {
@@ -91,7 +106,14 @@ export default function LoginPage() {
       window.location.assign("/giao-vien");
       return;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể đăng nhập. Vui lòng thử lại.");
+      const message = err instanceof Error ? err.message : "Không thể đăng nhập. Vui lòng thử lại.";
+      setError({
+        title: role === "teacher" ? "Chưa đăng nhập được" : "Chưa đăng nhập được",
+        detail: message,
+        hint: role === "teacher"
+          ? "Chỉ tài khoản đã được cấp quyền giáo viên mới vào được cổng này."
+          : undefined,
+      });
     } finally {
       setLoading(false);
     }
@@ -138,8 +160,12 @@ export default function LoginPage() {
         </div>
 
         {error && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-700 p-3 rounded-xl mb-5 text-xs font-medium">
-            {error}
+          <div role="alert" className="feedback-modal-in mb-5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5">
+            <p className="flex items-center gap-2 text-sm font-bold text-rose-800">
+              <CircleAlert className="h-4 w-4 shrink-0" /> {error.title}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-rose-900">{error.detail}</p>
+            {error.hint && <p className="mt-1.5 border-t border-rose-200 pt-1.5 text-[11px] leading-5 text-rose-700">{error.hint}</p>}
           </div>
         )}
 
@@ -160,17 +186,27 @@ export default function LoginPage() {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Mật khẩu</label>
+              <label htmlFor="teacher-password" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Mật khẩu</label>
               <div className="relative">
                 <Lock className="w-5 h-5 absolute left-3.5 top-3 text-slate-400" />
                 <input
-                  type="password"
+                  id="teacher-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-slate-50/50"
+                  className="w-full pl-11 pr-11 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-slate-50/50"
                   required
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((value) => !value)}
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  className="absolute right-3 top-2.5 rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
             <button
@@ -211,7 +247,8 @@ export default function LoginPage() {
             </div>
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Mật khẩu</label>
-              <div className="relative"><Lock className="w-5 h-5 absolute left-3.5 top-3 text-slate-400" /><input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" className="w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl text-sm" required /></div>
+              <div className="relative"><Lock className="w-5 h-5 absolute left-3.5 top-3 text-slate-400" /><input id="student-password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="6 chữ số do cô cấp" className="w-full pl-11 pr-11 py-3 border border-slate-200 rounded-xl text-sm" required /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} className="absolute right-3 top-2.5 rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>
+              <p className="mt-1.5 text-[11px] text-slate-500">Mật khẩu tạm gồm 6 chữ số; lần đầu đăng nhập em sẽ đặt mật khẩu riêng.</p>
             </div>
             <button type="submit" disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-xl font-bold text-sm">{loading ? "Đang xác thực..." : "Đăng nhập học sinh"}</button>
             <p className="text-[11px] text-slate-400 text-center">Lần đăng nhập sau, lớp và tên của em sẽ được chọn sẵn.</p>

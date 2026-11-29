@@ -269,6 +269,79 @@ tạo trắc nghiệm AI và gợi ý đề nhóm cùng dùng bucket `quiz`.
 `consume_api_rate_limit` chấp nhận mọi tên khớp `^[a-z-]{1,32}$` nên **không cần
 migration** cho thay đổi này.
 
+## Mục 20: bể API key Gemini (chống hết hạn mức miễn phí)
+
+Mỗi key Gemini miễn phí có hạn mức riêng. Khi hết, toàn bộ chatbot/OCR/chấm bài sẽ
+ngừng. Hệ thống nay dùng **nhiều key cùng lúc**:
+
+```text
+GEMINI_API_KEY=<key-1>
+GEMINI_API_KEYS=<key-2>,<key-3>,<key-4>
+```
+
+Cách hoạt động (`src/lib/gemini-keys.ts`):
+
+- Gộp cả hai biến, bỏ key trùng, chấp nhận dấu phẩy/xuống dòng (dán từ file dễ dính).
+- Mỗi request **xoay vòng** key bắt đầu để chia đều tải.
+- Kế hoạch thử là **mọi tổ hợp (model × key)**: key #1 hết quota → key #2; nếu cả
+  hai model lỗi trên mọi key mới trả lỗi.
+- Key trả 429/403/quota bị đưa vào **cooldown 60 giây** (key sai/hết hiệu lực: 30
+  phút) để không thử lại liên tục; sau đó tự dùng lại.
+- Không log/không trả giá trị key. Log chỉ ghi `model#keyN`.
+
+Kiểm tra sau khi thêm key trên Render:
+
+```text
+GET https://<service>.onrender.com/api/health
+→ dependencies: [{ name: "gemini", status: "configured", detail: "4/4 key sẵn sàng" }]
+```
+
+Nếu thấy `0/4 key sẵn sàng` hoặc `4 key đang cooldown` thì các key đó đang bị Google
+từ chối vì hạn mức/quyền — thêm key mới hoặc bật billing cho một key.
+
+## Mục 21: đăng nhập học sinh — lỗi đã sửa
+
+**Triệu chứng:** học sinh nhập đúng mật khẩu vẫn báo sai.
+
+**Nguyên nhân thật:** mật khẩu tạm do giáo viên cấp là **6 chữ số**
+(`generateTemporaryStudentPassword`), nhưng `/api/auth/student-login` chặn
+`password.length < 8` → mọi học sinh dùng mật khẩu tạm đều nhận 401 **trước khi**
+gọi Supabase. Đã sửa giới hạn thành 6–128 ký tự (khớp với mật khẩu thực tế).
+
+**Bổ sung chẩn đoán:** khi Supabase vẫn từ chối, API trả thông báo đúng nguyên nhân
+thay vì câu chung "không đúng":
+- email chưa xác nhận → "Giáo viên hãy cấp lại tài khoản";
+- cấu hình Supabase sai → "kiểm tra biến môi trường";
+- sai mật khẩu → "nhập lại mật khẩu 6 chữ số".
+
+Log máy chủ có `student-login failed { code }` để đối chiếu.
+
+**Nếu vẫn không đăng nhập được**, chạy trong SQL Editor (thay email):
+
+```sql
+SELECT s.id, s.full_name, s.class_name, s.username, s.login_email, s.is_active,
+       s.auth_user_id, u.email AS auth_email, u.email_confirmed_at
+FROM public.students s
+LEFT JOIN auth.users u ON u.id = s.auth_user_id
+WHERE lower(s.full_name) LIKE lower('%TEN_HOC_SINH%');
+
+SELECT id, role, must_change_password FROM public.profiles
+WHERE id = (SELECT auth_user_id FROM public.students WHERE username = 'TEN_DANG_NHAP');
+```
+
+- `email_confirmed_at` NULL → tài khoản chưa xác nhận: bấm **Cấp lại mật khẩu** trong cổng giáo viên.
+- `auth_user_id` NULL → chưa liên kết: bấm **Cấp tài khoản**.
+- `must_change_password = true` → sau khi đăng nhập phải đổi mật khẩu ≥ 12 ký tự.
+- `is_active = false` → hồ sơ đã lưu trữ: khôi phục trước.
+
+## Mục 22: trang chủ & trang đăng nhập
+
+Hai trang này đã được làm lại trước đó và vẫn giữ: hiệu ứng parallax/scroll-reveal
+trên trang chủ, chuyển động vào khung, glassmorphism; trang đăng nhập có chuyển vai
+trò Giáo viên/Học sinh, chọn lớp → chọn tên thay vì gõ username, và thông báo lỗi
+theo từng nguyên nhân (mục 21).
+
+
 ## Mục 19: trang lỗi (không còn trang trắng)
 
 Dự án trước đây không có `error.tsx`/`global-error.tsx`, nên lỗi runtime khi render làm
@@ -279,7 +352,5 @@ Nay có:
   `retry()` đúng chuẩn Next 16 (không phải `reset` như bản cũ).
 - `src/app/global-error.tsx` — thay root layout khi lỗi ở tầng gốc, tự khai
   `<html>/<body>`, style inline để không phụ thuộc CSS đã tải.
-
-toàn bộ CSP.
 
 Sau khi migration và biến môi trường được áp dụng, thử với một tài khoản giáo viên thật và hai học sinh trên cửa sổ thường/ẩn danh: đăng nhập, đổi mật khẩu lần đầu, mở lại browser, logout, tạo hồ sơ, nhập lô có một dòng lỗi, đăng nhập từng học sinh, xác nhận API từ tài khoản khác bị chặn. Các tài khoản kiểm thử phải được tạo/xác minh trong chính Supabase của chủ dự án; mã nguồn không chứa mật khẩu mẫu. Kiểm tra key chỉ bằng trạng thái HTTP, không in hoặc sao chép secret ra log.
