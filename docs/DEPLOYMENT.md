@@ -1,4 +1,4 @@
-# Triển khai VatLy11: Render Web Service + Supabase
+﻿# Triển khai VatLy11: Render Web Service + Supabase
 
 ## 📌 Sổ tay vận hành nhanh (làm theo 5 bước)
 
@@ -24,7 +24,7 @@ Mở Render Dashboard → Environment, điền đúng 5 biến (giá trị của
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://nlfobhufcuizwarfyfjn.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` |
 | `SUPABASE_SECRET_KEY` | `sb_secret_...` |
-| `GEMINI_API_KEY` | `AQ.Ab8RN6K...` |
+| `GEMINI_API_KEY` | `<gemini-api-key>` |
 | `STUDENT_AUTH_EMAIL_DOMAIN` | `vatly.com` |
 
 Bấm **Save, rebuild, and deploy**. Nếu vừa đổi khóa Supabase, phải thay **đồng thời** publishable + secret.
