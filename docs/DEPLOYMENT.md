@@ -230,6 +230,56 @@ project. Các nguồn được mở:
 
 Kèm `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`
 và tắt header `X-Powered-By`. Nếu thêm dịch vụ ngoài mới, cập nhật đúng directive thay vì nới lỏng
+
+## Mục 17: siết bảng điểm trò chơi (làm trước khi mở cho lớp)
+
+Route `/api/game-scores` giữ "một dòng cho mỗi học sinh". Điều đó chỉ đúng khi database
+có ràng buộc UNIQUE — migration `20261104000300_statement_game.sql` **không có**. Hai lỗi
+thật đã được phát hiện và sửa bằng:
+
+```text
+supabase/migrations/20261107000200_game_scores_upsert_hardening.sql
+```
+
+| Vấn đề trước đây | Hệ quả thật | Cách sửa |
+| --- | --- | --- |
+| Không có UNIQUE `(student_id)` | Hai request đồng thời (bấm nhanh / mở 2 tab) cùng INSERT → nhiều dòng cho một em, bảng điểm và Excel bị trùng | Gộp dòng trùng (giữ kết quả tốt nhất) rồi tạo `idx_game_scores_one_per_student` |
+| RLS không có policy UPDATE cho học sinh | Khi đã có dòng, atomic upsert bị từ chối → học sinh **không lưu được kỷ lục mới** | Thêm policy `game_scores_student_update_own` |
+| Máy chủ tin `score` do client gửi | Trình duyệt có thể tự khai 100 điểm | API **tự tính** `score = correct/attempts*100`, bỏ qua `score` trong body |
+| Không có CHECK khoảng điểm | Dữ liệu rác có thể lọt qua đường khác | Thêm CHECK `score 0..100` và `correct_count <= attempt_count` |
+
+Kiểm tra sau khi áp dụng:
+
+```sql
+-- Phải trả về 0 dòng (không còn trùng)
+SELECT student_id, count(*) FROM public.game_scores
+WHERE student_id IS NOT NULL GROUP BY student_id HAVING count(*) > 1;
+
+-- Phải thấy read_own, insert_own, update_own và teacher_manage
+SELECT policyname, cmd FROM pg_policies WHERE tablename = 'game_scores' ORDER BY policyname;
+```
+
+## Mục 18: hạn mức theo từng tính năng
+
+Trước đây nhiều chức năng dùng chung một bucket rate limit nên ăn hết hạn mức của nhau:
+trả lời Góc hỏi đáp (`student-question`) làm học sinh **không lưu được điểm trò chơi**;
+tạo trắc nghiệm AI và gợi ý đề nhóm cùng dùng bucket `quiz`.
+
+Đã tách bucket riêng: `game-score`, `game-score-read`, `ai-quiz`, `ai-group`. Hàm
+`consume_api_rate_limit` chấp nhận mọi tên khớp `^[a-z-]{1,32}$` nên **không cần
+migration** cho thay đổi này.
+
+## Mục 19: trang lỗi (không còn trang trắng)
+
+Dự án trước đây không có `error.tsx`/`global-error.tsx`, nên lỗi runtime khi render làm
+trắng cả trang — giáo viên đang chấm hoặc học sinh đang làm bài mất toàn bộ ngữ cảnh.
+Nay có:
+
+- `src/app/error.tsx` — giữ khung trang, hiện mã lỗi `digest`, nút **Thử lại** dùng
+  `retry()` đúng chuẩn Next 16 (không phải `reset` như bản cũ).
+- `src/app/global-error.tsx` — thay root layout khi lỗi ở tầng gốc, tự khai
+  `<html>/<body>`, style inline để không phụ thuộc CSS đã tải.
+
 toàn bộ CSP.
 
 Sau khi migration và biến môi trường được áp dụng, thử với một tài khoản giáo viên thật và hai học sinh trên cửa sổ thường/ẩn danh: đăng nhập, đổi mật khẩu lần đầu, mở lại browser, logout, tạo hồ sơ, nhập lô có một dòng lỗi, đăng nhập từng học sinh, xác nhận API từ tài khoản khác bị chặn. Các tài khoản kiểm thử phải được tạo/xác minh trong chính Supabase của chủ dự án; mã nguồn không chứa mật khẩu mẫu. Kiểm tra key chỉ bằng trạng thái HTTP, không in hoặc sao chép secret ra log.

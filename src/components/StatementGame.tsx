@@ -19,17 +19,18 @@ export default function StatementGame({ statements, readOnly = false }: { statem
 
   /**
    * Lưu kết quả lên máy chủ để giáo viên thấy trong Sổ tay & bằng chứng và
-   * báo cáo Excel. Chỉ gửi khi có tiến bộ; lỗi mạng không chặn việc học.
+   * báo cáo Excel. Chỉ gửi số câu đúng và số lần thử — máy chủ tự tính điểm và
+   * giữ kỷ lục, nên trình duyệt không thể tự khai điểm cao. Lỗi mạng không chặn
+   * việc học.
    */
   const persistScore = async (nextCorrect: number, nextAttempts: number) => {
     if (readOnly || nextCorrect === 0) return;
-    const score = Math.round((nextCorrect / Math.max(1, nextAttempts)) * 100 * 100) / 100;
     setSaveState("saving");
     try {
       const response = await fetch("/api/game-scores", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ correctCount: nextCorrect, attemptCount: nextAttempts, score }),
+        body: JSON.stringify({ correctCount: nextCorrect, attemptCount: nextAttempts }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Chưa lưu được điểm.");

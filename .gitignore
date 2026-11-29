@@ -80,3 +80,4 @@ vitest.log
 /blob-report/
 /playwright/.cache/
 commit_msg.txt
+msg.txt

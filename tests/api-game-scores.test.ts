@@ -69,9 +69,31 @@ describe("POST /api/game-scores", () => {
     });
     authorizeApiMock.mockResolvedValue({ user: { id: "s1" }, profile: { role: "student" }, supabase: access.client });
     const { POST } = await import("@/app/api/game-scores/route");
-    const response = (await POST(request({ correctCount: 2, attemptCount: 6, score: 33 }))) as Response;
+    const response = (await POST(request({ correctCount: 2, attemptCount: 6 }))) as Response;
     const payload = await response.json();
     expect(payload.saved).toBe(false);
     expect(payload.best.score).toBe(100);
+  });
+
+  it("bỏ qua điểm do client tự khai và tính điểm từ số câu đúng", async () => {
+    const access = createSupabaseMock({
+      students: [{ data: { id: "student-1" } }],
+      game_scores: [{ data: null }, { data: null, error: null }],
+    });
+    authorizeApiMock.mockResolvedValue({ user: { id: "s1" }, profile: { role: "student" }, supabase: access.client });
+    const { POST } = await import("@/app/api/game-scores/route");
+    // Client cố gửi score: 100 dù chỉ đúng 1/4 câu — máy chủ phải tự tính lại.
+    const response = (await POST(request({ correctCount: 1, attemptCount: 4, score: 100 }))) as Response;
+    const payload = await response.json();
+    expect(payload.saved).toBe(true);
+    expect(payload.best.score).toBe(25);
+  });
+
+  it("từ chối số lần thử bằng 0 thay vì chia cho 0", async () => {
+    const access = createSupabaseMock({});
+    authorizeApiMock.mockResolvedValue({ user: { id: "s1" }, profile: { role: "student" }, supabase: access.client });
+    const { POST } = await import("@/app/api/game-scores/route");
+    const response = (await POST(request({ correctCount: 1, attemptCount: 0 }))) as Response;
+    expect(response.status).toBe(400);
   });
 });

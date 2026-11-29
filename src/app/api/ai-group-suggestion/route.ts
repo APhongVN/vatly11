@@ -14,7 +14,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // Mục 5: AI gợi ý yêu cầu nhiệm vụ nhóm và ma trận điểm, giống trợ lý trắc nghiệm.
 // Có thể nhận fileContent (nội dung trích từ file lý thuyết cô tải lên) để bám sát tài liệu thật.
 export async function POST(request: Request) {
-  const access = await authorizeApi(["teacher"], 10, "quiz");
+  const access = await authorizeApi(["teacher"], 10, "ai-group");
   if ("response" in access) return access.response;
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "Dịch vụ tạo đề AI chưa được cấu hình." }, { status: 503 });

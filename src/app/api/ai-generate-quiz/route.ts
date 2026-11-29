@@ -14,7 +14,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export async function POST(request: Request) {
-  const access = await authorizeApi(["teacher"], 10, "quiz");
+  const access = await authorizeApi(["teacher"], 10, "ai-quiz");
   if ("response" in access) return access.response;
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "Dịch vụ tạo câu hỏi AI chưa được cấu hình." }, { status: 503 });

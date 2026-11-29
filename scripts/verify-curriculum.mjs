@@ -175,7 +175,7 @@ const apiSecuritySource = await readFile(new URL("../src/lib/api-security.ts", i
 const aiGenerateQuizApi = await readFile(new URL("../src/app/api/ai-generate-quiz/route.ts", import.meta.url), "utf8");
 const releaseSecretScanner = await readFile(new URL("../scripts/check-release-secrets.ps1", import.meta.url), "utf8");
 assert.ok(releaseSecretScanner.includes("AQ\\.[A-Za-z0-9_-]{20,}"));
-assert.match(aiGenerateQuizApi, /authorizeApi\(\["teacher"\], 10, "quiz"\)/);
+assert.match(aiGenerateQuizApi, /authorizeApi\(\["teacher"\], 10, "ai-quiz"\)/);
 assert.match(aiGenerateQuizApi, /readBoundedRequestText\(request, MAX_REQUEST_BYTES\)/);
 assert.match(aiGenerateQuizApi, /DIFFICULTIES\.has\(difficulty\)/);
 assert.match(aiGenerateQuizApi, /normalizeGeneratedQuiz\(parsed, count as number\)/);
@@ -845,6 +845,27 @@ assert.match(studentLoginApi, /studentRow\.auth_user_id !== signedIn\.user\.id/)
 assert.match(studentLoginApi, /update\(\{ auth_user_id: signedIn\.user\.id \}\)/);
 assert.doesNotMatch(studentLoginApi, /signedIn\.user\.id !== studentRow\.auth_user_id \|\|/);
 assert.match(studentLoginApi, /Cache-Control.*no-store/);
+// Regression guards: lỗi đã từng có thật trong sản phẩm, khóa lại để không tái diễn.
+const gameScoresApi = await readFile(new URL("../src/app/api/game-scores/route.ts", import.meta.url), "utf8");
+assert.match(gameScoresApi, /upsert\(payload, \{ onConflict: "student_id" \}\)/, "Ghi điểm trò chơi phải atomic upsert, không SELECT-then-INSERT để tránh dòng trùng.");
+assert.doesNotMatch(gameScoresApi, /body\.score/, "Máy chủ phải tự tính điểm, không tin score do trình duyệt gửi.");
+assert.match(gameScoresApi, /const score = Math\.round\(\(correctCount \/ attemptCount\)/, "Điểm phải suy ra từ số câu đúng và số lần thử.");
+const gameScoresHardening = await readFile(new URL("../supabase/migrations/20261107000200_game_scores_upsert_hardening.sql", import.meta.url), "utf8");
+assert.match(gameScoresHardening, /CREATE UNIQUE INDEX IF NOT EXISTS idx_game_scores_one_per_student/, "Thiếu unique index thì ON CONFLICT (student_id) không chạy được.");
+assert.match(gameScoresHardening, /CREATE POLICY "game_scores_student_update_own"/, "RLS phải cho học sinh cập nhật dòng của mình, nếu không kỷ lục mới không lưu được.");
+for (const bucket of ['"game-score"', '"game-score-read"', '"ai-quiz"', '"ai-group"']) {
+  assert.ok(apiSecuritySource.includes(bucket), `Bucket ${bucket} phải tồn tại để tính năng không ăn hạn mức của nhau.`);
+}
+assert.match(gameScoresApi, /"game-score-read"/);
+assert.match(gameScoresApi, /"game-score"\)/);
+const routeErrorBoundary = await readFile(new URL("../src/app/error.tsx", import.meta.url), "utf8");
+assert.match(routeErrorBoundary, /retry: \(\) => void/, "Next 16 dùng prop retry, không dùng reset.");
+const globalErrorBoundary = await readFile(new URL("../src/app/global-error.tsx", import.meta.url), "utf8");
+assert.match(globalErrorBoundary, /<html lang="vi">/, "global-error phải tự khai html/body.");
+assert.match(globalErrorBoundary, /<body/, "global-error phải tự khai body.");
+const notifySource = await readFile(new URL("../src/lib/notify.ts", import.meta.url), "utf8");
+assert.match(notifySource, /export function confirmAction/);
+assert.match(notifySource, /export function notify/);
 assert.match(proxy, /getAll\(\)/);
 assert.match(proxy, /setAll\(cookiesToSet/);
 assert.match(proxy, /getClaims\(\)/);

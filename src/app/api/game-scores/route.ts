@@ -27,7 +27,7 @@ type Row = {
 
 /** GET: giáo viên xem toàn bộ; học sinh chỉ xem điểm của mình. */
 export async function GET(request: Request) {
-  const access = await authorizeApi(["teacher", "student"], 60, "class-catalog");
+  const access = await authorizeApi(["teacher", "student"], 60, "game-score-read");
   if ("response" in access) return access.response;
 
   const limitParam = Number(new URL(request.url).searchParams.get("limit"));
@@ -71,24 +71,26 @@ export async function GET(request: Request) {
   }, { headers: noStore });
 }
 
-/** POST: ghi nhận một lượt chơi (upsert theo học sinh trong ngày của lượt đó). */
+/** POST: ghi nhận một lượt chơi, giữ kỷ lục tốt nhất, tuyệt đối không sinh dòng trùng. */
 export async function POST(request: Request) {
-  const access = await authorizeApi(["student"], 20, "student-question");
+  const access = await authorizeApi(["student"], 20, "game-score");
   if ("response" in access) return access.response;
 
   try {
     const rawBody = await readBoundedRequestText(request, 2_000);
-    const body = JSON.parse(rawBody) as { correctCount?: unknown; attemptCount?: unknown; score?: unknown };
+    const body = JSON.parse(rawBody) as { correctCount?: unknown; attemptCount?: unknown };
     const correctCount = Number(body.correctCount);
     const attemptCount = Number(body.attemptCount);
-    const score = Number(body.score);
 
     if (!Number.isInteger(correctCount) || correctCount < 0 || correctCount > 500) {
       return NextResponse.json({ error: "Số câu đúng không hợp lệ." }, { status: 400 });
     }
-    if (!Number.isInteger(attemptCount) || attemptCount < 0 || attemptCount > 5_000) {
+    if (!Number.isInteger(attemptCount) || attemptCount < 1 || attemptCount > 5_000) {
       return NextResponse.json({ error: "Số lần thử không hợp lệ." }, { status: 400 });
     }
+    // Điểm do MÁY CHỦ tính, không nhận số client gửi lên: đây là dữ liệu dùng để
+    // xếp hạng và xuất báo cáo nên không thể tin phép chia từ trình duyệt.
+    const score = Math.round((correctCount / attemptCount) * 100 * 100) / 100;
     if (!Number.isFinite(score) || score < 0 || score > 100) {
       return NextResponse.json({ error: "Điểm trò chơi không hợp lệ." }, { status: 400 });
     }
@@ -97,30 +99,46 @@ export async function POST(request: Request) {
       .select("id").eq("auth_user_id", access.user.id).maybeSingle();
     if (!student) return NextResponse.json({ error: "Tài khoản chưa gắn với hồ sơ học sinh." }, { status: 403 });
 
-    // Một dòng cho mỗi học sinh: giữ kỷ lục cao nhất để không làm loãng kết quả.
+    // Đọc kỷ lục hiện tại để chỉ cập nhật khi có tiến bộ. Việc ghi bên dưới dùng
+    // upsert + unique index (student_id) nên hai request đồng thời cũng chỉ còn
+    // đúng một dòng, không thể sinh bản ghi trùng như trước.
     const { data: existing } = await access.supabase.from("game_scores")
       .select("id,correct_count,attempt_count,score").eq("student_id", student.id).maybeSingle();
 
-    if (existing && Number(existing.score) >= score && Number(existing.correct_count) >= correctCount) {
-      return NextResponse.json({ saved: false, best: existing }, { headers: noStore });
+    const existingScore = existing ? Number(existing.score) : -1;
+    const existingCorrect = existing ? Number(existing.correct_count) : -1;
+    if (existing && existingScore >= score && existingCorrect >= correctCount) {
+      return NextResponse.json({
+        saved: false,
+        best: { correct_count: existingCorrect, attempt_count: Number(existing.attempt_count), score: existingScore },
+      }, { headers: noStore });
     }
 
+    const now = new Date().toISOString();
     const payload = {
       student_id: student.id,
       correct_count: correctCount,
       attempt_count: attemptCount,
       score,
-      completed_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      completed_at: now,
+      updated_at: now,
     };
 
-    const { error } = existing
-      ? await access.supabase.from("game_scores").update(payload).eq("id", existing.id)
-      : await access.supabase.from("game_scores").insert(payload);
+    const { error } = await access.supabase
+      .from("game_scores")
+      .upsert(payload, { onConflict: "student_id" });
 
     if (error) {
+      // 42P01 = bảng chưa có; 23505/42P10 = thiếu unique index cho ON CONFLICT.
+      // Cả hai đều là lỗi cấu hình cần migration, không phải lỗi người dùng.
+      const migrationNeeded = error.code === "42P01" || error.code === "42P10" || error.code === "23505";
       console.error("game_scores save failed", { code: error.code });
-      return NextResponse.json({ error: "Chưa lưu được điểm trò chơi." }, { status: 503 });
+      return NextResponse.json(
+        migrationNeeded
+          ? { error: "Máy chủ chưa cấu hình bảng điểm trò chơi. Cần áp migration 20261107000200_game_scores_upsert_hardening.sql." }
+          : { error: "Chưa lưu được điểm trò chơi." },
+        { status: 503 },
+      );
     }
     return NextResponse.json({ saved: true, best: payload }, { headers: noStore });
   } catch (error) {

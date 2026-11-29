@@ -19,7 +19,15 @@ type RateLimitBucket =
   | "submission"
   | "group-submission"
   | "student-question"
-  | "class-catalog";
+  | "class-catalog"
+  // Mỗi tính năng nặng có bucket riêng: nếu dùng chung, hai chức năng khác nhau
+  // sẽ ăn hết hạn mức của nhau (ví dụ trả lời Góc hỏi đáp làm học sinh không lưu
+  // được điểm trò chơi). Hàm consume_api_rate_limit đã chấp nhận mọi tên
+  // `^[a-z-]{1,32}$` nên không cần migration khi thêm bucket mới.
+  | "game-score"
+  | "game-score-read"
+  | "ai-quiz"
+  | "ai-group";
 
 export async function authorizeApi(allowedRoles: Role[], rateLimit: number, bucket: RateLimitBucket) {
   const supabase = await createServerSupabaseClient();
