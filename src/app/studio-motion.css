@@ -1,0 +1,143 @@
+/* HỆ CHUYỂN ĐỘNG STUDIO: tokens nhất quán; chỉ transform/opacity (no reflow);
+ * vệt sáng 1 lần khi hover; mọi vòng lặp dừng với prefers-reduced-motion. */
+:root {
+  --ease-enter: cubic-bezier(.16, 1, .3, 1);
+  --ease-exit: cubic-bezier(.7, 0, .84, 0);
+  --ease-move: cubic-bezier(.34, 1.56, .64, 1);
+  --t-hover: 180ms;
+  --t-enter: 420ms;
+  --t-move: 320ms;
+  --dur-aura: 14s;
+}
+
+@keyframes studio-rise {
+  from { opacity: 0; transform: translate3d(0, 26px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes studio-fade-up-spring {
+  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes studio-aura-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  33% { transform: translate3d(3%, -4%, 0) rotate(4deg) scale(1.08); }
+  66% { transform: translate3d(-3%, 3%, 0) rotate(-3deg) scale(.95); }
+}
+@keyframes studio-aura-breathe {
+  from { opacity: .5; transform: scale(1); }
+  to { opacity: .85; transform: scale(1.12); }
+}
+@keyframes studio-shimmer {
+  from { transform: translateX(-110%) skewX(-18deg); }
+  to { transform: translateX(210%) skewX(-18deg); }
+}
+@keyframes studio-orbit {
+  from { transform: rotate(0deg) translateX(var(--orbit-r, 40px)) rotate(0deg); }
+  to { transform: rotate(360deg) translateX(var(--orbit-r, 40px)) rotate(-360deg); }
+}
+@keyframes studio-gradient-pan {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+@keyframes studio-particle-float {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  12% { opacity: var(--p-alpha, .5); }
+  88% { opacity: var(--p-alpha, .5); }
+  100% { transform: translate3d(var(--p-dx, 18px), -120px, 0); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .studio-aura {
+    pointer-events: none;
+    will-change: transform, opacity;
+    animation: studio-aura-drift var(--dur-aura) ease-in-out infinite;
+  }
+  .studio-aura--slow { --dur-aura: 20s; }
+  .studio-aura--breathe { animation: studio-aura-breathe 6s ease-in-out infinite alternate; }
+  .studio-aura-delay { animation-delay: -6s; }
+
+  .studio-shine { position: relative; overflow: hidden; isolation: isolate; }
+  .studio-shine::after {
+    content: "";
+    position: absolute;
+    inset: -20% auto -20% -60%;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.42), transparent);
+    transform: translateX(-110%) skewX(-18deg);
+    pointer-events: none;
+  }
+  .studio-shine:hover::after { animation: studio-shimmer 700ms var(--ease-enter) 1; }
+
+  .studio-gradient-text { background-size: 200% 100%; animation: studio-gradient-pan 9s ease-in-out infinite alternate; }
+
+  .studio-ring { position: relative; }
+  .studio-ring::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    border: 1px solid rgba(96,165,250,.4);
+    opacity: 0;
+    animation: ui-pulse-ring 2.4s ease-out infinite;
+    pointer-events: none;
+  }
+
+  .studio-orbit { animation: studio-orbit 22s linear infinite; pointer-events: none; }
+  .studio-particles > span {
+    position: absolute;
+    animation: studio-particle-float var(--p-dur, 11s) ease-in-out infinite;
+    animation-delay: var(--p-delay, 0s);
+    pointer-events: none;
+  }
+
+  .studio-underline::after {
+    content: "";
+    display: block;
+    height: 2px;
+    width: 64px;
+    margin-top: 14px;
+    background: linear-gradient(90deg, #3b82f6, #22d3ee, transparent);
+    border-radius: 2px;
+    animation: studio-rise var(--t-enter) var(--ease-enter) both;
+  .studio-hover-glow { transition: box-shadow var(--t-hover) ease, border-color var(--t-hover) ease, transform var(--t-move) var(--ease-enter); }
+  .studio-hover-glow:hover { border-color: rgba(96,165,250,.4); box-shadow: 0 0 0 1px rgba(59,130,246,.16), 0 24px 50px -20px rgba(30,58,138,.45); }
+  .studio-hover-lift { transition: transform var(--t-move) var(--ease-enter), box-shadow var(--t-hover) ease, border-color var(--t-hover) ease; will-change: transform; }
+  .studio-hover-lift:hover { transform: translateY(-4px); }
+  .studio-hover-lift:active { transform: translateY(-1px) scale(.99); }
+  .studio-press { transition: transform var(--t-exit) var(--ease-exit); }
+  .studio-press:active { transform: scale(.97); }
+
+  .studio-icon-shift { transition: transform var(--t-move) var(--ease-move), color var(--t-hover) ease; }
+  .group:hover .studio-icon-shift { transform: scale(1.06) rotate(-3deg); }
+  .studio-arrow-shift { transition: transform var(--t-move) var(--ease-enter), opacity var(--t-hover) ease; }
+  .group:hover .studio-arrow-shift { transform: translateX(3px); }
+
+  .studio-stagger > * { animation: studio-fade-up-spring var(--t-enter) var(--ease-enter) both; }
+  .studio-stagger > *:nth-child(2) { animation-delay: 55ms; }
+  .studio-stagger > *:nth-child(3) { animation-delay: 110ms; }
+  .studio-stagger > *:nth-child(4) { animation-delay: 165ms; }
+  .studio-stagger > *:nth-child(5) { animation-delay: 220ms; }
+  .studio-stagger > *:nth-child(6) { animation-delay: 275ms; }
+  .studio-stagger > *:nth-child(7) { animation-delay: 330ms; }
+  .studio-stagger > *:nth-child(8) { animation-delay: 385ms; }
+
+  .studio-hero-enter { animation: studio-rise 620ms var(--ease-enter) both; }
+  .studio-hero-enter.d1 { animation-delay: 80ms; }
+  .studio-hero-enter.d2 { animation-delay: 170ms; }
+  .studio-hero-enter.d3 { animation-delay: 260ms; }
+  .studio-hero-enter.d4 { animation-delay: 350ms; }
+}
+
+.studio-focus-visible:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-aura, .studio-orbit, .studio-ring::before, .studio-gradient-text, .studio-particles > span {
+    animation: none !important;
+    transform: none !important;
+  }
+  .studio-shine::after, .studio-underline::after { animation: none !important; }
+  .studio-hover-lift:hover, .studio-press:active, .studio-icon-shift { transform: none !important; }
+  .studio-hero-enter, .studio-stagger > * { animation: none !important; opacity: 1 !important; }
+}
+
+  }

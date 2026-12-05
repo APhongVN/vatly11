@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./studio-motion.css";
 import "katex/dist/katex.min.css";
 import ChatbotLoader from "@/components/ChatbotLoader";
 import FeedbackProvider from "@/components/ui/FeedbackProvider";

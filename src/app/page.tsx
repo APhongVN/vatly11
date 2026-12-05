@@ -37,7 +37,7 @@ const STATS = [
 
 function SectionHeading({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?: string }) {
   return (
-    <div className="max-w-2xl mb-12 reveal">
+    <div className="max-w-2xl mb-12 reveal studio-underline">
       <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-400 mb-3">{eyebrow}</p>
       <h2 className="text-3xl md:text-5xl font-black tracking-tight leading-tight">{title}</h2>
       {sub && <p className="text-sm md:text-base text-slate-400 mt-4 leading-relaxed">{sub}</p>}
@@ -47,12 +47,12 @@ function SectionHeading({ eyebrow, title, sub }: { eyebrow: string; title: strin
 export default function HomePage() {
   return (
     <main className="min-h-screen bg-slate-950 text-white relative overflow-x-hidden">
-      {/* NEN: orb mau + luoi ky thuat + song dien tu */}
-      <div className="pointer-events-none absolute inset-0 z-0">
+      {/* NEN: orb mau chuyen cham, mua suong va hat trang tri nhe theo quy dao */}
+      <div className="pointer-events-none absolute inset-0 z-0" aria-hidden>
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(59,130,246,0.18),transparent_50%)]" />
-        <div className="absolute -top-40 -left-32 w-[620px] h-[620px] bg-blue-600/25 rounded-full blur-[150px]" />
-        <div className="absolute top-1/3 -right-40 w-[560px] h-[560px] bg-indigo-600/20 rounded-full blur-[150px]" />
-        <div className="absolute bottom-0 left-1/4 w-[520px] h-[520px] bg-cyan-500/12 rounded-full blur-[140px]" />
+        <div className="studio-aura absolute -top-40 -left-32 w-[620px] h-[620px] bg-blue-600/25 rounded-full blur-[150px]" />
+        <div className="studio-aura studio-aura--slow studio-aura-delay absolute top-1/3 -right-40 w-[560px] h-[560px] bg-indigo-600/20 rounded-full blur-[150px]" />
+        <div className="studio-aura studio-aura--breathe absolute bottom-0 left-1/4 w-[520px] h-[520px] bg-cyan-500/12 rounded-full blur-[140px]" />
       </div>
 
       {/* THANH DIEU HUONG */}
@@ -89,35 +89,35 @@ export default function HomePage() {
       <HomeReveal>
       {/* HERO — 1 cot doc, day dan, thoang mat */}
       <section className="relative z-10 max-w-6xl mx-auto px-5 md:px-8 pt-16 md:pt-24 pb-14 text-center">
-        <div className="inline-flex items-center gap-2.5 glass rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-blue-300 mb-8 reveal">
+        <div className="studio-ring inline-flex items-center gap-2.5 glass rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-blue-300 mb-8 studio-hero-enter">
           <span className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500" />
           </span>
           Hệ thống dạy học Vật lý tương tác
         </div>
-        <h1 className="text-5xl md:text-7xl font-black leading-[1.02] tracking-tight reveal">
+        <h1 className="text-5xl md:text-7xl font-black leading-[1.02] tracking-tight studio-hero-enter d1">
           <span className="block">Khám phá Vật lý</span>
-          <span className="block mt-3 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-cyan-300 to-indigo-400">
+          <span className="studio-gradient-text block mt-3 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-cyan-300 to-indigo-400">
             bằng trải nghiệm
           </span>
         </h1>
-        <p className="text-slate-300 text-base md:text-lg leading-relaxed max-w-2xl mx-auto mt-7 reveal reveal-d1">
+        <p className="text-slate-300 text-base md:text-lg leading-relaxed max-w-2xl mx-auto mt-7 studio-hero-enter d2">
           Hệ thống dạy học Vật lý thế hệ mới: học qua mô phỏng 3D, trả lời câu hỏi tương tác,
           được AI đồng hành chấm điểm — trực quan, sinh động và hiện đại.
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-3 mt-9 reveal reveal-d1">
-          <Link href="/hoc-sinh" className="shine group inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-600 text-white text-sm font-black shadow-xl shadow-blue-600/30 hover:shadow-2xl hover:shadow-blue-500/40 transition-all">
-            <GraduationCap className="w-5 h-5" />
+        <div className="flex flex-wrap items-center justify-center gap-3 mt-9 studio-hero-enter d3">
+          <Link href="/hoc-sinh" className="studio-shine studio-press group inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-600 text-white text-sm font-black shadow-xl shadow-blue-600/30 hover:shadow-2xl hover:shadow-blue-500/40 transition-all">
+            <GraduationCap className="w-5 h-5 studio-icon-shift" />
             Vào lớp học
-            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+            <ArrowRight className="w-4 h-4 studio-arrow-shift" />
           </Link>
-          <Link href="/giao-vien" className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl glass text-white text-sm font-bold hover:bg-white/15 transition-all">
-            <LayoutDashboard className="w-5 h-5" />
+          <Link href="/giao-vien" className="studio-press inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl glass text-white text-sm font-bold hover:bg-white/15 transition-all">
+            <LayoutDashboard className="w-5 h-5 studio-icon-shift" />
             Cổng giáo viên
           </Link>
         </div>
-        <div className="grid grid-cols-3 gap-3 max-w-md mx-auto mt-10 reveal reveal-d2">
+        <div className="studio-stagger grid grid-cols-3 gap-3 max-w-md mx-auto mt-10">
           {[
             { value: "5", label: "Chủ đề" },
             { value: "14", label: "Mục lý thuyết" },
@@ -139,7 +139,7 @@ export default function HomePage() {
             return (
               <a key={t.title} href="#chu-de" className="group flex items-center gap-3 glass rounded-2xl px-4 py-3 hover:bg-white/10 hover:-translate-y-0.5 transition-all">
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500/20 to-indigo-500/20 border border-blue-400/20 flex items-center justify-center shrink-0">
-                  <Ico className="w-4 h-4 text-blue-300" />
+                  <Ico className="w-4 h-4 text-blue-300 studio-icon-shift" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-100 truncate group-hover:text-white transition-colors">{t.title}</p>
@@ -154,7 +154,7 @@ export default function HomePage() {
 
       {/* CHU DE — bang 4 o tu, khong duong net, chi chu + nüt */}
       <section id="chu-de" className="relative z-10 max-w-5xl mx-auto px-5 md:px-8 pb-16">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 reveal reveal-d2">
+        <div className="studio-stagger grid grid-cols-2 md:grid-cols-4 gap-4">
           {TOPICS.map((t) => {
             const Ico = t.icon;
             return (
@@ -176,13 +176,13 @@ export default function HomePage() {
       <section id="tin-nang" className="relative z-10 border-y border-white/10 bg-white/[0.02]">
         <div className="max-w-7xl mx-auto px-5 md:px-8 py-20">
           <SectionHeading eyebrow="Tính năng nổi bật" title="Một hệ thống, đầy đủ cho lớp học" sub="Mọi thứ học sinh và giáo viên cần được tích hợp trong cùng một nơi — từ lý thuyết đến chấm điểm." />
-          <div className="grid md:grid-cols-3 gap-5">
+          <div className="studio-stagger grid md:grid-cols-3 gap-5">
             {FEATURES.map((f) => {
               const Ico = f.icon;
               return (
                 <div key={f.title} className="glass rounded-3xl p-6 hover:-translate-y-1 hover:shadow-2xl hover:shadow-blue-950/40 transition-all duration-300 group">
                   <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500/20 to-indigo-500/20 border border-blue-400/20 flex items-center justify-center mb-5">
-                    <Ico className="w-6 h-6 text-blue-300 group-hover:text-cyan-300 transition-colors" />
+                    <Ico className="w-6 h-6 text-blue-300 group-hover:text-cyan-300 transition-colors studio-icon-shift" />
                   </div>
                   <h3 className="text-base font-black text-white mb-2">{f.title}</h3>
                   <p className="text-xs text-slate-400 leading-relaxed">{f.desc}</p>
@@ -197,7 +197,7 @@ export default function HomePage() {
       <section id="quy-trinh" className="relative z-10">
         <div className="max-w-7xl mx-auto px-5 md:px-8 py-20">
           <SectionHeading eyebrow="Cách hoạt động" title="Ba bước, rõ ràng" sub="Quy trình đơn giản để giáo viên tổ chức và học sinh thực hiện." />
-          <div className="grid md:grid-cols-3 gap-5 relative">
+          <div className="studio-stagger grid md:grid-cols-3 gap-5 relative">
             <div className="hidden md:block absolute top-10 left-[16%] right-[16%] h-px bg-gradient-to-r from-blue-500/40 via-cyan-400/40 to-indigo-500/40" aria-hidden="true" />
             {STEPS.map((s, i) => {
               const Ico = s.icon;
