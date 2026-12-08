@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { Lock, Mail, ArrowLeft, Sparkles, Users, Eye, EyeOff, CircleAlert, ArrowRight } from "lucide-react";
 import Link from "next/link";
 
@@ -14,6 +15,15 @@ const REMEMBER_KEY = "vatly11_last_login_choice";
 type LoginError = { title: string; detail: string; hint?: string } | null;
 
 export default function LoginPage() {
+  return (
+    <Suspense fallback={<main className="grid min-h-screen place-items-center bg-slate-50"><p className="text-sm text-slate-500">Đang tải...</p></main>}>
+      <LoginInner />
+    </Suspense>
+  );
+}
+
+function LoginInner() {
+  const searchParams = useSearchParams();
   const [role, setRole] = useState<"teacher" | "student">("teacher");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,6 +36,60 @@ export default function LoginPage() {
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [classesLoading, setClassesLoading] = useState(false);
   const router = useRouter();
+
+  /**
+   * Khi bị proxy đẩy về `/login?error=role`, hiển thị ĐÚNG lý do thay vì im lặng.
+   * Hộp lỗi "câm" trước đây khiến người dùng tưởng trang hỏng dù thực ra chỉ là
+   * chưa có quyền. Đồng thời, nếu phiên đã hợp lệ (cookie đồng bộ chậm), thử
+   * vào thẳng cổng trước khi báo lỗi.
+   */
+  useEffect(() => {
+    const code = searchParams.get("error");
+    if (!code) return;
+    let cancelled = false;
+    (async () => {
+      const showRoleError = () => {
+        if (cancelled) return;
+        setError({
+          title: "Chưa vào được cổng",
+          detail: code === "role"
+            ? "Máy chủ chưa xác minh được quyền của tài khoản này (vai trò giáo viên/học sinh chưa rõ trong hệ thống), nên cổng đã chuyển bạn về trang đăng nhập."
+            : "Phiên đăng nhập chưa sẵn sàng.",
+          hint: "Hãy đăng xuất hết rồi đăng nhập lại một lần nữa. Nếu vẫn lỗi, giáo viên phụ trách cần chạy script set_teacher_role.sql cho tài khoản này trong Supabase.",
+        });
+      };
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        // Chưa có phiên nào: vẫn phải báo lý do, không được im lặng quay lại form trống.
+        if (!user) { showRoleError(); return; }
+        const { data: profile } = await supabase.from("profiles").select("role,must_change_password").eq("id", user.id).maybeSingle();
+        if (cancelled) return;
+        if (!profile) { showRoleError(); return; }
+        if (profile.role === "teacher") {
+          // Đã là giáo viên thật: điều này xảy ra khi cookie chưa kịp ghi ở lần
+          // chuyển trang trước. Làm mới phiên rồi thử lại đúng một lần.
+          await supabase.auth.refreshSession();
+          if (!cancelled) window.location.assign("/giao-vien");
+          return;
+        }
+        if (profile.role === "student") {
+          if (profile.must_change_password) {
+            if (!cancelled) router.replace("/doi-mat-khau");
+          } else if (!cancelled) {
+            router.replace("/hoc-sinh");
+          }
+          return;
+        }
+        showRoleError();
+      } catch {
+        // Không đoán được vai trò: báo lý do chung thay vì im lặng.
+        showRoleError();
+      }
+    })();
+    return () => { cancelled = true; };
+    // Chỉ chạy khi tham số error xuất hiện.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   // Mục 11: tải danh sách lớp + học sinh để chọn tên thay vì gõ tên đăng nhập.
   useEffect(() => {
