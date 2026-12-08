@@ -69,6 +69,8 @@ function LoginInner() {
           // Đã là giáo viên thật: điều này xảy ra khi cookie chưa kịp ghi ở lần
           // chuyển trang trước. Làm mới phiên rồi thử lại đúng một lần.
           await supabase.auth.refreshSession();
+          // Full page load có chủ đích: force proxy đọc lại cookie vừa ghi.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- cố ý full load như luồng đăng nhập gốc.
           if (!cancelled) window.location.assign("/giao-vien");
           return;
         }

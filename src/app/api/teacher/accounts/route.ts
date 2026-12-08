@@ -110,9 +110,22 @@ export async function POST(request: Request) {
       const tempPassword = generateTempPassword();
       const { error: updateErr } = await admin.auth.admin.updateUserById(teacherId, { password: tempPassword });
       if (updateErr) {
-        return NextResponse.json({ error: "Không đặt lại được mật khẩu giáo viên." }, { status: 500 });
+        return NextResponse.json({ error: "Không đặt lại được mật khẩu giáo viên. Hãy thử lại." }, { status: 500 });
       }
-      await admin.from("profiles").update({ must_change_password: false }).eq("id", teacherId);
+      // Ghi dấu vết đầy đủ ngay cả khi MÌNH đặt lại cho người khác:
+      // mốc thời gian + ai thực hiện + đếm số lần, để chủ web tra cứu được.
+      const { data: currentTarget } = await admin
+        .from("profiles")
+        .select("password_change_count")
+        .eq("id", teacherId)
+        .maybeSingle();
+      const targetCount = Number(currentTarget?.password_change_count ?? 0);
+      await admin.from("profiles").update({
+        must_change_password: false,
+        password_changed_at: new Date().toISOString(),
+        password_changed_by: access.user.id,
+        password_change_count: targetCount + 1,
+      }).eq("id", teacherId);
       await recordAudit(admin, teacherId, access.user.id, "reset-by-teacher-admin");
       return withTempPassword({
         success: true,
@@ -150,10 +163,15 @@ export async function POST(request: Request) {
       role: "teacher",
       // Giáo viên mới nhận mật khẩu tạm qua UI một lần → phải tự đổi ở lần đầu.
       must_change_password: true,
+      // Dấu vết tạo tài khoản: chủ web phân biệt được "mới tạo" với "bị đổi lén".
+      password_changed_at: new Date().toISOString(),
+      password_changed_by: access.user.id,
+      password_change_count: 1,
     });
     if (profileErr) {
       return NextResponse.json({ error: "Đã tạo Auth user nhưng chưa gán được quyền giáo viên." }, { status: 500 });
     }
+    await recordAudit(admin, created.user.id, access.user.id, "created-by-teacher-admin");
 
     return withTempPassword({
       success: true,

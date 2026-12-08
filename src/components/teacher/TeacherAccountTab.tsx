@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { KeyRound, LoaderCircle, ShieldCheck, ShieldAlert, LogOut, CheckCircle2 } from "lucide-react";
+import { KeyRound, LoaderCircle, ShieldCheck, ShieldAlert, LogOut, CheckCircle2, History, RefreshCw } from "lucide-react";
 
 type SecurityStatus = {
   available: boolean;
@@ -11,6 +11,29 @@ type SecurityStatus = {
   daysSinceChange: number | null;
   recommendChange: boolean;
 };
+
+type AuditEntry = {
+  id: string;
+  targetName: string;
+  targetEmail: string;
+  actorName: string | null;
+  actorEmail: string;
+  selfService: boolean;
+  reason: string;
+  at: string;
+};
+
+const REASON_LABEL: Record<string, string> = {
+  "self-service": "Tự đổi mật khẩu",
+  "reset-by-teacher-admin": "Giáo viên khác đặt lại",
+  "created-by-teacher-admin": "Tạo tài khoản mới",
+};
+
+function reasonLabel(reason: string) {
+  if (reason in REASON_LABEL) return REASON_LABEL[reason];
+  if (reason.startsWith("self-service")) return "Tự đổi mật khẩu";
+  return reason;
+}
 
 /**
  * Tab "Đổi mật khẩu" của giáo viên.
@@ -29,6 +52,10 @@ export default function TeacherAccountTab({ previewMode = false }: { previewMode
   const [success, setSuccess] = useState("");
   const [security, setSecurity] = useState<SecurityStatus | null>(null);
   const [loadingSecurity, setLoadingSecurity] = useState(true);
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
+  const [auditAvailable, setAuditAvailable] = useState<boolean | null>(null);
+  const [isOwner, setIsOwner] = useState(false);
+  const [loadingAudit, setLoadingAudit] = useState(false);
 
   const loadSecurity = useCallback(async () => {
     if (previewMode) {
@@ -49,6 +76,41 @@ export default function TeacherAccountTab({ previewMode = false }: { previewMode
   }, [previewMode]);
 
   useEffect(() => { void loadSecurity(); }, [loadSecurity]);
+
+  /**
+   * Nhật ký đổi mật khẩu: chủ web thấy của mọi tài khoản, giáo viên thường chỉ
+   * thấy của mình. Đây là cách phát hiện kịp thời khi có người đổi mật khẩu
+   * tài khoản của bạn.
+   */
+  const loadAudit = useCallback(async () => {
+    if (previewMode) {
+      setIsOwner(true);
+      setAuditAvailable(true);
+      setAuditEntries([
+        { id: "demo-1", targetName: "Nguyễn Văn An", targetEmail: "an@vatly.com", actorName: "Nguyễn Văn An", actorEmail: "an@vatly.com", selfService: true, reason: "self-service", at: new Date(Date.now() - 2 * 86_400_000).toISOString() },
+        { id: "demo-2", targetName: "Trần Thị Bình", targetEmail: "binh@vatly.com", actorName: "Nguyễn Văn An", actorEmail: "an@vatly.com", selfService: false, reason: "reset-by-teacher-admin", at: new Date(Date.now() - 5 * 86_400_000).toISOString() },
+      ]);
+      return;
+    }
+    setLoadingAudit(true);
+    try {
+      const response = await fetch("/api/teacher/password-audit?limit=50", { cache: "no-store" });
+      const payload = await response.json();
+      if (response.ok && payload.available) {
+        setAuditAvailable(true);
+        setIsOwner(Boolean(payload.isOwner));
+        setAuditEntries(Array.isArray(payload.entries) ? payload.entries : []);
+      } else {
+        setAuditAvailable(false);
+      }
+    } catch {
+      setAuditAvailable(false);
+    } finally {
+      setLoadingAudit(false);
+    }
+  }, [previewMode]);
+
+  useEffect(() => { void loadAudit(); }, [loadAudit]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -74,6 +136,8 @@ export default function TeacherAccountTab({ previewMode = false }: { previewMode
           : "Đã đổi mật khẩu và máy chủ đã ghi nhận. Hãy đăng xuất thủ công trên các thiết bị khác.",
       );
       void loadSecurity();
+      // Nạp lại nhật ký ngay sau khi đổi để thấy dòng vừa ghi.
+      void loadAudit();
     } catch (changeError) {
       setError(changeError instanceof Error ? changeError.message : "Không đổi được mật khẩu.");
     } finally {
@@ -135,6 +199,68 @@ export default function TeacherAccountTab({ previewMode = false }: { previewMode
             {saving ? "Đang đổi…" : "Đổi mật khẩu"}
           </button>
         </form>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 font-bold text-slate-800">
+            <History className="h-4 w-4 text-blue-600" />
+            Nhật ký đổi mật khẩu
+            {isOwner && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">CHỦ WEB — xem của mọi tài khoản</span>}
+          </h3>
+          <button type="button" onClick={() => void loadAudit()} disabled={loadingAudit} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50">
+            <RefreshCw className={`h-3.5 w-3.5 ${loadingAudit ? "animate-spin" : ""}`} /> Tải lại
+          </button>
+        </div>
+
+        <p className="mt-1 text-xs text-slate-500">
+          {isOwner
+            ? "Bạn là chủ web: thấy mọi lần đổi mật khẩu của tất cả giáo viên, kèm người thực hiện."
+            : "Chỉ thấy các lần đổi mật khẩu của chính tài khoản này. Nếu có lần đổi bạn không thực hiện, hãy báo chủ web."}
+        </p>
+
+        {auditAvailable === false ? (
+          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+            Chưa bật nhật ký. Hãy áp migration <code>20261107000100_password_audit_log.sql</code> trong Supabase (SQL Editor).
+          </p>
+        ) : auditEntries.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-dashed border-slate-300 px-3 py-6 text-center text-sm text-slate-500">
+            {loadingAudit ? "Đang tải nhật ký…" : "Chưa có lần đổi mật khẩu nào được máy chủ ghi nhận."}
+          </p>
+        ) : (
+          <div className="mt-4 max-h-72 overflow-y-auto rounded-xl border border-slate-200">
+            <table className="w-full text-left text-xs">
+              <thead className="sticky top-0 bg-slate-50 text-slate-600">
+                <tr>
+                  <th className="px-3 py-2 font-bold">Tài khoản bị đổi</th>
+                  <th className="px-3 py-2 font-bold">Người thực hiện</th>
+                  <th className="px-3 py-2 font-bold">Cách</th>
+                  <th className="px-3 py-2 font-bold">Thời điểm</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditEntries.map((entry) => (
+                  <tr key={entry.id} className="border-t border-slate-100">
+                    <td className="px-3 py-2">
+                      <span className="font-semibold text-slate-900">{entry.targetName}</span>
+                      {entry.targetEmail && <span className="block text-[10px] text-slate-400">{entry.targetEmail}</span>}
+                    </td>
+                    <td className="px-3 py-2 text-slate-700">
+                      {entry.actorName || "Không rõ"}
+                      {entry.actorEmail && <span className="block text-[10px] text-slate-400">{entry.actorEmail}</span>}
+                    </td>
+                    <td className="px-3 py-2">
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${entry.selfService ? "bg-blue-100 text-blue-700" : "bg-amber-100 text-amber-800"}`}>
+                        {reasonLabel(entry.reason)}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap text-slate-500">{new Date(entry.at).toLocaleString("vi-VN")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">

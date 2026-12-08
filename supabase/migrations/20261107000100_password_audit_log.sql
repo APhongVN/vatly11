@@ -41,3 +41,25 @@ DROP POLICY IF EXISTS "password_audit_service_manage" ON public.password_audit_l
 CREATE POLICY "password_audit_service_manage"
   ON public.password_audit_log FOR ALL TO service_role
   USING (true) WITH CHECK (true);
+
+-- Chủ web xem được toàn bộ nhật ký đổi mật khẩu của mọi tài khoản.
+-- Đặt một giáo viên làm "chủ hệ thống" bằng các cách an toàn (chỉ Supabase
+-- có quyền sửa cột is_owner — người dùng không tự đặt được vai trò của mình):
+--   UPDATE public.profiles SET is_owner = true
+--   WHERE id = (SELECT id FROM auth.users WHERE lower(email) = lower('EMAIL_CHU_WEB'));
+-- Bỏ quyền: UPDATE public.profiles SET is_owner = false WHERE id = 'UUID';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_owner BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Cho phép chọn email của người thực hiện đổi (changed_by) và của chủ sở hữu
+-- khi chủ xem nhật ký, mà không mở rộng quyền đọc sang dữ liệu khác.
+DROP POLICY IF EXISTS "password_audit_read_owner" ON public.password_audit_log;
+CREATE POLICY "password_audit_read_owner"
+  ON public.password_audit_log FOR SELECT TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid() AND p.is_owner
+  ));
+
+-- Chủ web đặt lại mật khẩu phải ghi lại người thực hiện trong profiles để đối chiếu.
+COMMENT ON COLUMN public.profiles.is_owner IS 'Chủ web: xem được nhật ký đổi mật khẩu của mọi tài khoản. Chỉ quản trị viên Supabase mới đặt được.';
+

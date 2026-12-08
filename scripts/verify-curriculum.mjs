@@ -866,6 +866,12 @@ assert.match(globalErrorBoundary, /<body/, "global-error phải tự khai body."
 const notifySource = await readFile(new URL("../src/lib/notify.ts", import.meta.url), "utf8");
 assert.match(notifySource, /export function confirmAction/);
 assert.match(notifySource, /export function notify/);
+const passwordAuditApi = await readFile(new URL("../src/app/api/teacher/password-audit/route.ts", import.meta.url), "utf8");
+assert.match(passwordAuditApi, /is_owner/, "Chu web phai xem duoc nhat ky cua moi tai khoan.");
+assert.match(passwordAuditApi, /authorizeApi\(\["teacher"\]/);
+const passwordAuditMigration = await readFile(new URL("../supabase/migrations/20261107000100_password_audit_log.sql", import.meta.url), "utf8");
+assert.match(passwordAuditMigration, /password_audit_read_owner/, "Thieu policy owner thi chu web khong xem duoc nhat ky nguoi khac.");
+assert.match(passwordAuditMigration, /is_owner BOOLEAN/, "Cot is_owner phai ton tai.");
 assert.match(proxy, /getAll\(\)/);
 assert.match(proxy, /setAll\(cookiesToSet/);
 assert.match(proxy, /getClaims\(\)/);
