@@ -37,7 +37,7 @@ const STATS = [
 /** Trang chủ công khai — shell sáng kiểu PHILOSOPHY-LAB: logo BK, hero đếm ngược, thẻ số liệu. */
 export default function HomePage() {
   return (
-    <div className="vl-shell" style={{ flexDirection: "column", height: "auto", minHeight: "100dvh", background: "var(--vl-bg)" }}>
+    <div className="vl-shell overflow-x-hidden" style={{ flexDirection: "column", height: "auto", minHeight: "100dvh", background: "var(--vl-bg)", overflowX: "hidden" }}>
       <aside className="vl-side" style={{ width: "100%", flexDirection: "row", alignItems: "center", borderBottom: "1px solid var(--vl-border)", position: "sticky", top: 0, zIndex: 40 }}>
         <div className="vl-side-top" style={{ borderBottom: "none", padding: "10px 14px" }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- SVG tĩnh trong public */}
@@ -47,15 +47,15 @@ export default function HomePage() {
             <small>Cổng học tập lớp học đảo ngược</small>
           </div>
         </div>
-        <nav className="vl-nav" style={{ flexDirection: "row", padding: "4px 10px" }}>
+        <nav className="vl-nav hidden sm:flex" style={{ flexDirection: "row", padding: "4px 10px" }}>
           <a className="vl-nav-link" href="#chu-de"><span className="vl-ico">◧</span><span className="vl-side-label">Chủ đề</span></a>
           <a className="vl-nav-link" href="#tin-nang"><span className="vl-ico">◎</span><span className="vl-side-label">Tính năng</span></a>
           <a className="vl-nav-link" href="#quy-trinh"><span className="vl-ico">✎</span><span className="vl-side-label">Quy trình</span></a>
           <a className="vl-nav-link" href="#thong-ke"><span className="vl-ico">◔</span><span className="vl-side-label">Thống kê</span></a>
         </nav>
         <div className="vl-side-foot" style={{ borderTop: "none", display: "flex", gap: 8, alignItems: "center", padding: "10px 14px" }}>
-          <Link href="/hoc-sinh" className="vl-btn sm">Vào lớp học</Link>
-          <Link href="/giao-vien" className="vl-btn sm primary"><LayoutDashboard className="h-3.5 w-3.5" /> Cổng giáo viên</Link>
+          <Link href="/hoc-sinh" className="vl-btn sm hidden md:inline-flex">Vào lớp học</Link>
+          <Link href="/giao-vien" className="vl-btn sm primary hidden sm:inline-flex"><LayoutDashboard className="h-3.5 w-3.5" /> Cổng giáo viên</Link>
         </div>
       </aside>
 
