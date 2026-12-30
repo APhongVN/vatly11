@@ -28,7 +28,7 @@ export default function ChatbotLoader() {
     <button
       onClick={() => setOpened(true)}
       aria-label="Mở trợ lý học tập AI"
-      className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 rounded-2xl bg-blue-700 px-4 py-3 text-sm font-bold text-white shadow-xl shadow-blue-950/20 transition-colors hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:bottom-6 sm:right-6"
+      className="fixed bottom-20 right-4 z-40 inline-flex items-center gap-2 rounded-2xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white shadow-xl shadow-blue-950/20 transition-colors hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:bottom-[5.2rem] sm:right-5 sm:text-sm"
     >
       <Bot className="h-5 w-5" />
       Hỏi trợ lý AI

@@ -142,6 +142,22 @@ const loadTeacherGradingGuides = async (): Promise<{ data: GradingGuide[]; docum
 
 export default function GiaoVienPage({ previewMode = false }: { previewMode?: boolean }) {
   const router = useRouter();
+  const [teacherProfile, setTeacherProfile] = useState<{ fullName: string; email: string }>({ fullName: "Giáo viên", email: "" });
+  useEffect(() => {
+    if (previewMode) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user || cancelled) return;
+        const metaName = typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name.trim() : "";
+        const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+        const fullName = (profile?.full_name || metaName || "Giáo viên").trim() || "Giáo viên";
+        if (!cancelled) setTeacherProfile({ fullName, email: user.email || "" });
+      } catch { /* giữ mặc định */ }
+    })();
+    return () => { cancelled = true; };
+  }, [previewMode]);
   const [activeTab, setActiveTab] = useState("home");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const navigateToTab = (tab: string) => { setActiveTab(tab); setMobileNavOpen(false); };
@@ -2516,6 +2532,8 @@ const handleRubricFileUpload = async (file: File | null) => {
         previewMode={previewMode}
         onLogout={handleLogout}
         classSummary="Bảng điều khiển"
+        teacherName={teacherProfile.fullName}
+        teacherEmail={teacherProfile.email}
       />
 
       {/* CONTENT AREA CHÍNH */}
