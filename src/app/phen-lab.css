@@ -517,3 +517,21 @@ html.vl-projector .vl-side-foot,
 html.vl-projector .vl-exam-cd { display: none; }
 html.vl-projector .vl-logo-txt small { display: none; }
 html.vl-projector .vl-auth-side-list { display: none; }
+/* ============================================================================
+ * Thứ tự CSS: phen-lab.css load SAU tailwind utilities (globals.css), nên các
+ * rule display của .vl-btn/.vl-nav/.vl-side đè lên class responsive `hidden`,
+ * `sm:flex`, `md:inline-flex`... Khôi phục đúng hành vi responsive của Tailwind.
+ * ========================================================================== */
+.hidden { display: none !important; }
+@media (min-width: 640px) {
+  .sm\:inline-flex { display: inline-flex !important; }
+  .sm\:flex { display: flex !important; }
+}
+@media (min-width: 768px) {
+  .md\:inline-flex { display: inline-flex !important; }
+  .md\:flex { display: flex !important; }
+}
+@media (min-width: 1024px) {
+  .lg\:inline-flex { display: inline-flex !important; }
+  .lg\:flex { display: flex !important; }
+}
