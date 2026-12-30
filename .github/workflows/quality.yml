@@ -34,20 +34,32 @@ jobs:
           GEMINI_API_KEY: build-placeholder-gemini-key
 
   # E2E smoke test chỉ chạy khi repo có secrets tài khoản thật, tránh đỏ CI.
+  # LƯU Ý: `secrets` KHÔNG đọc được ở job-level `if` (GitHub giới hạn), nên
+  # kiểm tra bên trong step đầu: thiếu secret => đánh dấu SKIP_E2E và bỏ qua.
   e2e-smoke:
     runs-on: ubuntu-latest
     needs: validate
-    if: ${{ secrets.E2E_TEACHER_EMAIL != '' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Đánh dấu skip khi chưa cấu hình tài khoản E2E
+        run: |
+          if [ -z "${{ secrets.E2E_TEACHER_EMAIL }}" ]; then
+            echo "SKIP_E2E=1" >> "$GITHUB_ENV"
+            echo "Thiếu E2E_TEACHER_EMAIL — bỏ qua luồng E2E."
+          fi
       - uses: actions/setup-node@v4
+        if: env.SKIP_E2E != '1'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+        if: env.SKIP_E2E != '1'
       - run: npm install --no-save @playwright/test
+        if: env.SKIP_E2E != '1'
       - run: npx playwright install --with-deps chromium
+        if: env.SKIP_E2E != '1'
       - run: npm run build
+        if: env.SKIP_E2E != '1'
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.E2E_SUPABASE_PUBLISHABLE_KEY }}
@@ -55,6 +67,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.E2E_GEMINI_API_KEY }}
           STUDENT_AUTH_EMAIL_DOMAIN: ${{ secrets.E2E_STUDENT_AUTH_EMAIL_DOMAIN }}
       - run: npm run test:e2e
+        if: env.SKIP_E2E != '1'
         env:
           E2E_BASE_URL: http://127.0.0.1:3000
           E2E_TEACHER_EMAIL: ${{ secrets.E2E_TEACHER_EMAIL }}
