@@ -19,6 +19,7 @@ import { QUESTION_TOPICS } from "@/lib/student-questions.mjs";
 import { notify, confirmAction } from "@/lib/notify";
 import StudentLabTab from "@/components/student/StudentLabTab";
 import ThemeToggle from "@/components/phen/ThemeToggle";
+import StudentTodayTasks from "@/components/student/StudentTodayTasks";
 import StudentQuizzesTab from "@/components/student/StudentQuizzesTab";
 
 const attachmentHref = (value: string) => value.startsWith("http") || value.startsWith("blob:") ? value : `/api/files?bucket=${value.startsWith("chat/") || value.startsWith("submissions/") || value.startsWith("group-submissions/") || value.startsWith("group-rubrics/") ? "class-work" : "videos"}&path=${encodeURIComponent(value)}`;
@@ -275,6 +276,9 @@ export default function HocSinhPage() {
 
       {/* NỘI DUNG CHÍNH */}
       <div className="flex-1 max-w-7xl mx-auto w-full p-4 md:p-8 space-y-8">
+
+        {/* HÔM NAY CẦN LÀM — đề xuất của cô, ưu tiên gần hạn + chưa nộp (ưu tiên #4) */}
+        <StudentTodayTasks activities={activities} mySubmissions={mySubmissions} />
 
         {/* BANNER TIẾN ĐỘ HỌC TẬP CỦA HỌC SINH */}
         <div className="bg-white p-6 md:p-8 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
