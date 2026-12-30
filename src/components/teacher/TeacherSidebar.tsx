@@ -7,6 +7,7 @@ import {
   ExternalLink, LogOut, KeyRound,
 } from "lucide-react";
 import ThemeToggle from "@/components/phen/ThemeToggle";
+import ProjectorToggle from "@/components/phen/ProjectorToggle";
 import AiPill from "@/components/phen/AiPill";
 import SidebarCollapseButton, { useSidebarCollapsed } from "@/components/phen/SidebarCollapseButton";
 
@@ -157,6 +158,7 @@ export default function TeacherSidebar({
           <Link href="/chapters" className="vl-side-tool-btn flex-1" title="Xem chương học công khai">
             <ExternalLink className="h-3.5 w-3.5" /> <span className="vl-side-label">Chương công khai</span>
           </Link>
+          <ProjectorToggle />
           <ThemeToggle />
         </div>
         {!collapsed && (

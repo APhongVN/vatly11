@@ -19,6 +19,7 @@ import { QUESTION_TOPICS } from "@/lib/student-questions.mjs";
 import { notify, confirmAction } from "@/lib/notify";
 import StudentLabTab from "@/components/student/StudentLabTab";
 import ThemeToggle from "@/components/phen/ThemeToggle";
+import ProjectorToggle from "@/components/phen/ProjectorToggle";
 import StudentTodayTasks from "@/components/student/StudentTodayTasks";
 import MobileBottomNav from "@/components/student/MobileBottomNav";
 import StudentQuizzesTab from "@/components/student/StudentQuizzesTab";
@@ -261,6 +262,7 @@ export default function HocSinhPage() {
         <div className="vl-side-foot">
           <div className="vl-side-tools">
             <span className="flex-1 text-[11px] leading-tight"><b className="block">{student.full_name}</b><span className="text-[var(--vl-dim)]">Học sinh {student.class_name || 'Chưa xếp lớp'}</span></span>
+            <ProjectorToggle />
             <ThemeToggle />
           </div>
           <div className="vl-side-tools" style={{ marginBottom: 0 }}>

@@ -494,3 +494,26 @@ html[data-theme="dark"] .bg-orange-50 { background-color: rgba(234, 88, 12, 0.14
 
 html[data-theme="dark"] table thead { background-color: var(--vl-panel-2) !important; }
 html[data-theme="dark"] tr:hover td { background-color: rgba(91, 140, 255, 0.06) !important; }
+/* ============================================================================
+ * CHẾ ĐỘ MÁY CHIẾU (vl-projector) — chữ to, tương phản cao cho cả lớp nhìn từ xa.
+ * ========================================================================== */
+html.vl-projector { font-size: 18px; }
+html.vl-projector body,
+html.vl-projector .vl-main { font-size: 18px; line-height: 1.7; }
+html.vl-projector .vl-panel h1,
+html.vl-projector .vl-page-head h1 { font-size: 40px !important; }
+html.vl-projector .vl-panel h2 { font-size: 26px; }
+html.vl-projector .vl-big { font-size: 44px; }
+html.vl-projector .vl-sub-txt,
+html.vl-projector .vl-row-item .vl-sub { font-size: 18px; color: var(--vl-text); }
+html.vl-projector .vl-btn { font-size: 17px; padding: 12px 20px; }
+html.vl-projector .vl-nav-link { font-size: 17px; padding: 12px 14px; }
+html.vl-projector .vl-panel,
+html.vl-projector .vl-card { border-width: 2px; border-color: var(--vl-border-2); box-shadow: none; }
+html.vl-projector .vl-info-box,
+html.vl-projector .vl-err-box,
+html.vl-projector .vl-tag { font-size: 17px; }
+html.vl-projector .vl-side-foot,
+html.vl-projector .vl-exam-cd { display: none; }
+html.vl-projector .vl-logo-txt small { display: none; }
+html.vl-projector .vl-auth-side-list { display: none; }
