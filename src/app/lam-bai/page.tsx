@@ -45,6 +45,8 @@ function QuizContent() {
       if (Array.isArray(result.review)) setReview(result.review);
       setSubmitted(true);
       notify(`Đã nộp bài. Điểm của em: ${Number(result.score) || 0}/10.`);
+      try { localStorage.removeItem(`quiz-draft:${quizId}`); } catch { /* bỏ qua */ }
+      notify(`Đã nộp bài. Điểm của em: ${Number(result.score) || 0}/10.`);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Không nộp được bài.");
     } finally {
@@ -94,8 +96,6 @@ function QuizContent() {
           // Mục 13: đã nộp -> xem lại kết quả, không làm lại lần 2.
           setScore(Number(existingSub.score) || 0);
           if (existingSub.answers && typeof existingSub.answers === "object") setAnswers(existingSub.answers);
-          if (Array.isArray(existingSub.review)) setReview(existingSub.review);
-          setSubmitted(true);
         } else {
           setTimeLeft(qz.time_limit * 60);
           startedAtRef.current = Date.now();
@@ -108,6 +108,35 @@ function QuizContent() {
     void fetchQuiz();
     return () => { cancelled = true; };
   }, [quizId, router]);
+
+  // === AUTOSAVE DRAFT (ưu tiên #2) ===
+  // Mỗi 10s lưu đáp án đã chọn vào localStorage để HS lỡ tay refresh / mất mạng
+  // không mất bài đã làm. Xoá draft khi nộp thành công.
+  useEffect(() => {
+    if (typeof window === "undefined" || !quizId) return;
+    try {
+      const raw = window.localStorage.getItem(`quiz-draft:${quizId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { answers?: Record<string, number>; savedAt?: number };
+        if (parsed && parsed.answers && Date.now() - (parsed.savedAt ?? 0) < 6 * 60 * 60 * 1000) {
+          setAnswers((current) => ({ ...parsed.answers, ...current }));
+        } else {
+          window.localStorage.removeItem(`quiz-draft:${quizId}`);
+        }
+      }
+    } catch { /* draft hỏng thì bỏ qua */ }
+    // Chỉ khôi phục một lần khi mở bài; answers được merge để không đè chọn mới.
+     
+  }, [quizId]);
+  useEffect(() => {
+    if (submitted || !quizId) return;
+    const timer = window.setInterval(() => {
+      if (!Object.keys(answers).length) return;
+      try { window.localStorage.setItem(`quiz-draft:${quizId}`, JSON.stringify({ answers, savedAt: Date.now() })); } catch { /* hết chỗ thì bỏ qua */ }
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [answers, quizId, submitted]);
+
   useEffect(() => {
     if (loading || submitted || timeLeft <= 0) return;
     const timer = setInterval(() => {
