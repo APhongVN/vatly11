@@ -3,7 +3,8 @@
 // (comma-separated, tried in order) at current model ids without a code change.
 import { orderedGeminiKeys } from "@/lib/gemini-keys";
 
-const DEFAULT_GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash"];
+// Đã đối chiếu catalog thật (models?key=...): gemini-3.8/3.6 không tồn tại (404/503).
+const DEFAULT_GEMINI_MODELS = ["gemini-3-flash-preview", "gemini-3.1-flash-lite"];
 
 function resolveGeminiModels(): readonly string[] {
   const override = process.env.GEMINI_MODELS;
