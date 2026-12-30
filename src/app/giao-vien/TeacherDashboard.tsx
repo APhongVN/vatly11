@@ -490,11 +490,16 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
   // tránh chạm rate-limit và tránh tải lại không cần thiết).
   useEffect(() => {
     if (activeTab === "students" && !previewMode) void loadClassCatalog();
+    // loadClassCatalog là hàm khai báo trong component (tạo lại mỗi render): thêm vào
+    // dependencies sẽ gọi API liên tục mỗi render và chạm rate-limit. Chỉ chạy khi đổi tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, previewMode]);
 
   // Tự động tải dữ liệu thùng rác khi chuyển sang tab
   useEffect(() => {
     if (activeTab === "trash") void openTrash();
+    // openTrash tạo lại mỗi render; chỉ tải thùng rác khi thực sự mở tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
   useEffect(() => {

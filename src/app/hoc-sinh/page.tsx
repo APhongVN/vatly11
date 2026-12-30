@@ -65,6 +65,9 @@ export default function HocSinhPage() {
     };
     void loadIdentity();
     return () => { cancelled = true; };
+    // fetchData là hàm hoisted, chỉ gọi một lần khi xác thực xong; thêm vào dependencies
+    // sẽ tải lại toàn bộ dữ liệu mỗi render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
   useEffect(() => {
