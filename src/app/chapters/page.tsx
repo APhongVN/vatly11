@@ -114,7 +114,7 @@ export default function ChapterDashboard() {
   };
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-4 md:p-8">
+    <main className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-4 md:p-8" style={{ background: "var(--vl-bg)" }}>
       <div className="mx-auto max-w-7xl space-y-8">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>

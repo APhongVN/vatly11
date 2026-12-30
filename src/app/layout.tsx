@@ -4,6 +4,7 @@ import "./studio-motion.css";
 import "./phen-lab.css";
 import "katex/dist/katex.min.css";
 import ChatbotLoader from "@/components/ChatbotLoader";
+import ProfessorLoader from "@/components/phen/ProfessorLoader";
 import FeedbackProvider from "@/components/ui/FeedbackProvider";
 import ThemeScript from "@/components/phen/ThemeScript";
 
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <FeedbackProvider>
           {children}
           <ChatbotLoader />
+          <ProfessorLoader />
         </FeedbackProvider>
       </body>
     </html>

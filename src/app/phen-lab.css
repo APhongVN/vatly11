@@ -444,3 +444,53 @@ html[data-theme="dark"] .vl-auth-notice { background: #2a1d0d; border-color: #7a
 @media (prefers-reduced-motion: reduce) {
   .vl-fill, .vl-panel, .vl-card, .vl-btn, .vl-nav-link { transition: none !important; }
 }
+
+/* ============================================================================
+ * DARK MODE cho các trang cũ còn dùng Tailwind (chapters, hoat-dong, lam-bai,
+ * nop-bai, phieu-nhom, TeacherDashboard...): chỉ tác động khi người dùng đã
+ * bật tối (html[data-theme="dark"]), nền xám/trắng chuyển sang token panel tối.
+ * ========================================================================== */
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] .bg-slate-50,
+html[data-theme="dark"] .bg-slate-100,
+html[data-theme="dark"] .bg-white\/90,
+html[data-theme="dark"] .bg-white\/95,
+html[data-theme="dark"] .bg-slate-50\/70,
+html[data-theme="dark"] .bg-slate-50\/80,
+html[data-theme="dark"] .bg-white\/\[0\.02\] { background-color: var(--vl-panel) !important; }
+
+html[data-theme="dark"] .text-slate-900,
+html[data-theme="dark"] .text-slate-800,
+html[data-theme="dark"] .text-slate-700 { color: var(--vl-text) !important; }
+html[data-theme="dark"] .text-slate-600,
+html[data-theme="dark"] .text-slate-500 { color: var(--vl-dim) !important; }
+html[data-theme="dark"] .text-slate-400 { color: var(--vl-dim-2) !important; }
+
+html[data-theme="dark"] .border-slate-100,
+html[data-theme="dark"] .border-slate-200,
+html[data-theme="dark"] .border-slate-200\/80,
+html[data-theme="dark"] .border-slate-300 { border-color: var(--vl-border) !important; }
+html[data-theme="dark"] .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html[data-theme="dark"] .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--vl-border) !important; }
+
+html[data-theme="dark"] .bg-gradient-to-br.from-slate-50,
+html[data-theme="dark"] .bg-gradient-to-br.from-slate-50.via-blue-50\/20,
+html[data-theme="dark"] .bg-gradient-to-br.from-slate-50.via-blue-50\/40,
+html[data-theme="dark"] .bg-gradient-to-br.from-slate-50.to-slate-100 { background: var(--vl-bg) !important; }
+html[data-theme="dark"] .bg-gradient-to-br.from-slate-50 { background-image: none !important; }
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea { color-scheme: dark; }
+html[data-theme="dark"] .bg-blue-50,
+html[data-theme="dark"] .bg-blue-50\/50,
+html[data-theme="dark"] .bg-blue-50\/60,
+html[data-theme="dark"] .bg-blue-50\/70 { background-color: rgba(47, 107, 255, 0.12) !important; }
+html[data-theme="dark"] .bg-amber-50 { background-color: rgba(180, 83, 9, 0.16) !important; }
+html[data-theme="dark"] .bg-rose-50 { background-color: rgba(220, 38, 38, 0.14) !important; }
+html[data-theme="dark"] .bg-emerald-50 { background-color: rgba(5, 150, 105, 0.14) !important; }
+html[data-theme="dark"] .bg-indigo-50 { background-color: rgba(99, 102, 241, 0.14) !important; }
+html[data-theme="dark"] .bg-orange-50 { background-color: rgba(234, 88, 12, 0.14) !important; }
+
+html[data-theme="dark"] table thead { background-color: var(--vl-panel-2) !important; }
+html[data-theme="dark"] tr:hover td { background-color: rgba(91, 140, 255, 0.06) !important; }
