@@ -106,7 +106,7 @@ function GroupWorksheet() {
   if (!assignment) return <div className="min-h-screen text-center p-12 text-slate-500">Không tìm thấy bài tập nhóm tương ứng.</div>;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-50 via-orange-50/20 to-indigo-50/20 p-4 md:p-8 flex justify-center items-center">
+    <main className="min-h-screen bg-[var(--vl-bg)] p-4 md:p-8 flex justify-center items-center" style={{ background: "var(--vl-bg)" }}>
       <div className="bg-white rounded-3xl shadow-xl border border-slate-100 max-w-3xl w-full overflow-hidden relative">
         <div className="p-6 md:p-8 border-b bg-gradient-to-r from-orange-600 to-amber-600 text-white relative">
           <Link href="/hoc-sinh" className="inline-flex items-center gap-1.5 text-xs text-orange-100 hover:text-white font-semibold mb-4 transition-colors">

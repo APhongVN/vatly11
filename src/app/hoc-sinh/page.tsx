@@ -20,6 +20,7 @@ import { notify, confirmAction } from "@/lib/notify";
 import StudentLabTab from "@/components/student/StudentLabTab";
 import ThemeToggle from "@/components/phen/ThemeToggle";
 import StudentTodayTasks from "@/components/student/StudentTodayTasks";
+import MobileBottomNav from "@/components/student/MobileBottomNav";
 import StudentQuizzesTab from "@/components/student/StudentQuizzesTab";
 
 const attachmentHref = (value: string) => value.startsWith("http") || value.startsWith("blob:") ? value : `/api/files?bucket=${value.startsWith("chat/") || value.startsWith("submissions/") || value.startsWith("group-submissions/") || value.startsWith("group-rubrics/") ? "class-work" : "videos"}&path=${encodeURIComponent(value)}`;
@@ -267,7 +268,7 @@ export default function HocSinhPage() {
           </div>
         </div>
       </aside>
-      <div className="vl-main min-w-0 flex-1">
+      <div className="vl-main min-w-0 flex-1" style={{ paddingBottom: "96px" }}>
       {/* THANH TAB NHANH (desktop) — sidebar đã đảm nhiệm điều hướng chính */}
       <div className="border-b border-[var(--vl-border)] bg-[var(--vl-panel)] px-6 py-2 hidden lg:flex gap-2 text-xs font-bold">
         <span className="text-[var(--vl-dim)]">Chuyên đề Tụ điện · Lớp học đảo ngược</span>
@@ -700,6 +701,7 @@ export default function HocSinhPage() {
         )}
       </div>
       </div>
+      <MobileBottomNav activeTab={activeTab} onChange={(tab) => setActiveTab(tab)} />
     </div>
   );
 }

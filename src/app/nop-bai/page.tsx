@@ -134,7 +134,7 @@ function NopBaiContent() {
 
   if (success) {
     return (
-      <main className="min-h-screen p-4 md:p-8 bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 flex justify-center items-center">
+      <main className="min-h-screen p-4 md:p-8 bg-[var(--vl-bg)] flex justify-center items-center" style={{ background: "var(--vl-bg)" }}>
         <div className="bg-white p-8 rounded-3xl shadow-xl border border-emerald-100 max-w-lg w-full text-center space-y-6 animate-in fade-in">
           <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
             <CheckCircle2 className="w-12 h-12" />
@@ -170,7 +170,7 @@ function NopBaiContent() {
   }
 
   return (
-    <main className="min-h-screen p-4 md:p-8 bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 flex justify-center items-center">
+    <main className="min-h-screen p-4 md:p-8 __VL_BG__ flex justify-center items-center">
       <div className="bg-white p-6 md:p-10 rounded-3xl shadow-xl border border-slate-100 max-w-3xl w-full space-y-8">
 
         {/* Header navigation */}

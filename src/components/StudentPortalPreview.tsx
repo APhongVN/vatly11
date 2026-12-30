@@ -165,17 +165,20 @@ export default function StudentPortalPreview() {
     : [{ phase, activities: visibleActivities }];
 
   return (
-    <main className="min-h-screen bg-[#f5f7fb] text-slate-900">
-      <header className="border-b border-slate-200/80 bg-white">
+    <main className="min-h-screen bg-[#f5f7fb] text-slate-900" style={{ background: "var(--vl-bg)" }}>
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white" style={{ background: "var(--vl-panel)" }}>
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 md:px-8">
           <Link href="/" className="flex items-center gap-3" aria-label="Về trang chủ Vật lí">
             {/* eslint-disable-next-line @next/next/no-img-element -- SVG tĩnh trong public */}
             <img className="vl-logo-bk" src="/branding/logo-bk.svg" alt="Đại học Bách khoa – Đại học Đà Nẵng" />
             <span><b className="block text-sm tracking-wide">VẬT LÍ 11</b><small className="text-xs text-slate-500">Không gian học tập · Lớp học đảo ngược</small></span>
           </Link>
-          <Link href="/chapters" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-            Tổng quan chương <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link href="/chapters" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+              Tổng quan chương <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/login" className="vl-btn sm primary">Đăng nhập</Link>
+          </div>
         </div>
       </header>
 

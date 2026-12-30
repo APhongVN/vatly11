@@ -156,7 +156,7 @@ function QuizContent() {
   if (!quiz) return <div className="min-h-screen text-center p-10 font-bold">{loadError || "Không tìm thấy bài trắc nghiệm."}</div>;
 
   return (
-    <main className="min-h-screen bg-slate-50 pb-20">
+    <main className="min-h-screen bg-[var(--vl-bg)]" style={{ background: "var(--vl-bg)" }}>
       <header className="bg-white shadow-sm sticky top-0 z-10 border-b">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
           <h1 className="font-bold text-lg text-slate-800 truncate pr-4">{quiz.title}</h1>

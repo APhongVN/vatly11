@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarClock, CheckCircle2, Clock, Sparkles } from "lucide-react";
+import { pickTodayTasks } from "@/lib/student-today.mjs";
 
 type ActivityLite = {
   id: number;
@@ -52,22 +53,10 @@ export default function StudentTodayTasks({
   );
 
   const tasks = useMemo(() => {
-    // nowTs được set trong effect; render đầu chưa có thì coi như chưa có hạn.
+    // nowTs được set trong effect; render đầu coi như chưa có hạn.
     const now = nowTs ?? Number.MAX_SAFE_INTEGER;
-    return activities
-      .filter((activity) => activity.accepting_submissions !== false)
-      .map((activity) => ({
-        activity,
-        meta: deadlineMeta(activity.deadline, now),
-        done: submittedActivities.has(activity.id),
-      }))
-      .sort((left, right) => {
-        if (left.done !== right.done) return left.done ? 1 : -1;
-        const leftTime = left.activity.deadline ? new Date(left.activity.deadline).getTime() : Number.MAX_SAFE_INTEGER;
-        const rightTime = right.activity.deadline ? new Date(right.activity.deadline).getTime() : Number.MAX_SAFE_INTEGER;
-        return leftTime - rightTime;
-      })
-      .slice(0, 3);
+    const picked = pickTodayTasks(activities, submittedActivities, now, 3) as Array<{ activity: ActivityLite; done: boolean }>;
+    return picked.map(({ activity, done }) => ({ activity, done, meta: deadlineMeta(activity.deadline, now) }));
   }, [activities, submittedActivities, nowTs]);
 
   const remaining = tasks.filter((task) => !task.done).length;
