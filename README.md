@@ -76,3 +76,23 @@ Mọi điểm AI chỉ là gợi ý; giáo viên duyệt hoặc ghi đè điểm
 Không đẩy một ref có khóa thật trong lịch sử Git. Nếu khóa từng bị commit hoặc push, hãy thu hồi/đổi khóa trước, sau đó làm sạch lịch sử đã công khai; xóa file ở commit mới không thu hồi khóa cũ. Chạy `scripts/check-release-secrets.ps1` trên đúng ref cần phát hành và chỉ đẩy ref đã kiểm tra; không dùng `git push --all` hoặc `--mirror` khi repository còn các worktree/ref cũ.
 
 Hướng dẫn từng bước kết nối Supabase, cấu hình Render, áp dụng migrations và kiểm tra phát hành: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Giao diện & tính năng mới (Phen-Lab)
+
+- **Logo Bách khoa** (44×44 nền trắng) ở sidebar 2 cổng, trang đăng nhập, favicon; favicon SVG ở tab trình duyệt.
+- **Trang đăng nhập split-panel** y hệt PHILOSOPHY-LAB: cột trái gradient xanh–tím + logo BK + 3 mục an toàn; cột phải form 2 vai trò (giáo viên email / học sinh chọn lớp + tên), gợi ý tài khoản đã lưu kiểu Google, hiện/ẩn mật khẩu.
+- **Dark mode** toàn trang (nút trăng/sao ở sidebar), y hệt PHILOSOPHY-LAB, áp trước khi vẽ (không nháy trắng). Override Tailwind cho mọi trang cũ.
+- **Chế độ máy chiếu** (`vl-projector`): chữ to 18–20px, tương phản cao, ẩn chi tiết phụ cho cả lớp nhìn từ xa.
+- **Giáo sư AI panel** bên phải (nút nổi 🎓) — quan sát trang đang mở, gợi ý nhanh, stream câu trả lời.
+- **Hôm nay cần làm** (đầu cổng học sinh): 3 hoạt động gần hạn nhất chưa nộp, "cô đề xuất".
+- **Bảng chấm nhanh** (cổng giáo viên): duyệt mọi bài nộp đang chờ trong 1 trang, AI chấm 1 bấm, chốt điểm tại hàng.
+- **Reset mật khẩu HS 1 click** từ danh sách lớp (mật khẩu tạm 6 số, buộc đổi lần đầu).
+- **Sidebar giáo viên**: thu gọn được + nhớ trạng thái, chip tài khoản có menu.
+- **Autosave draft trắc nghiệm** mỗi 10 giây (HS refresh không mất bài).
+- **Mobile bottom navigation** cho học sinh dưới 1024px.
+
+## Kiểm thử tự động
+
+[![Quality checks](https://github.com/APhongVN/vatly11/actions/workflows/quality.yml/badge.svg)](https://github.com/APhongVN/vatly11/actions/workflows/quality.yml)
+
+CI chạy: quét lịch sử lộ khoá → `test:content` → `test:unit` → `lint` → `tsc` → `npm audit --audit-level=high` → `build`.
