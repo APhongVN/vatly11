@@ -10,13 +10,13 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Scan the checked-out release history for credential patterns
         shell: pwsh
         run: ./scripts/check-release-secrets.ps1 -Ref HEAD
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
@@ -38,8 +38,8 @@ jobs:
     needs: validate
     if: ${{ secrets.E2E_TEACHER_EMAIL != '' }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
