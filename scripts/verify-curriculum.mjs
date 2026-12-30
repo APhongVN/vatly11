@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { filterStudentTable, isTeacherOnlyText } from "../src/lib/curriculum-privacy.mjs";

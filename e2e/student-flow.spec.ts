@@ -1,4 +1,4 @@
-﻿import { expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 /**
  * Smoke test 1: Đăng nhập học sinh → Nộp bài trắc nghiệm.

@@ -1,4 +1,4 @@
-﻿# Triển khai VatLy11: Render Web Service + Supabase
+# Triển khai VatLy11: Render Web Service + Supabase
 
 ## 📌 Sổ tay vận hành nhanh (làm theo 5 bước)
 
