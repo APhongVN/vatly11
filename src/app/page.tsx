@@ -1,326 +1,178 @@
 import Link from "next/link";
 import {
-  GraduationCap, LayoutDashboard, Sparkles, BookOpen, ChevronRight, Microscope,
-  Bot, Target, CheckCircle2, BatteryCharging, Gauge, ArrowRight,
-  Sigma, Atom, ShieldCheck, Timer, Users, Mail, Github, Play, BarChart,
+  GraduationCap, LayoutDashboard, ArrowRight, Microscope, Bot, BarChart,
+  ShieldCheck, BookOpen, FlaskConical, CheckCircle2, Sparkles, Sigma, Atom, Users,
 } from "lucide-react";
-import HomeReveal from "@/components/home/HomeReveal";
+import ExamCountdown from "@/components/phen/ExamCountdown";
 
 const TOPICS = [
-  { icon: Target, title: "Cấu tạo & nguyên lí", desc: "Hai bản tụ, điện môi, tích điện và phóng điện." },
-  { icon: Gauge, title: "Điện dung", desc: "C = εS / 4πkd và bộ tụ ghép nối tiếp, song song." },
-  { icon: BatteryCharging, title: "Năng lượng", desc: "Năng lượng điện trường tích trữ trong tụ." },
-  { icon: Bot, title: "Vận dụng & AI", desc: "Ứng dụng thực tế, câu hỏi củng cố có AI hỗ trợ." },
+  { title: "Cấu tạo & nguyên lí", desc: "Hai bản tụ, điện môi, tích điện và phóng điện." },
+  { title: "Điện dung", desc: "C = εS / 4πkd và bộ tụ ghép nối tiếp, song song." },
+  { title: "Năng lượng", desc: "Năng lượng điện trường tích trữ trong tụ." },
+  { title: "Vận dụng & AI", desc: "Ứng dụng thực tế, câu hỏi củng cố có AI hỗ trợ." },
 ];
 
 const FEATURES = [
   { icon: Microscope, title: "Mô phỏng & thí nghiệm ảo", desc: "Thao tác trực tiếp trên phòng thí nghiệm ảo: thay đổi điện áp, khoảng cách, diện tích bản tụ và quan sát kết quả tức thì." },
   { icon: BookOpen, title: "Video tương tác", desc: "Video dừng đúng lúc ở các đoạn quan trọng, đặt câu hỏi rồi mới cho tiếp tục — không học thụ động." },
-  { icon: Sparkles, title: "AI chấm tự luận", desc: "AI đánh giá theo ý kiến thức, đưa gợi ý hướng dẫn chứ không công bố ngay đáp án. Giáo viên duyệt và sửa được." },
-  { icon: Bot, title: "Trợ lý Vật lí", desc: "Chatbot trả lời theo đúng học liệu đã duyệt, đọc được ảnh và tài liệu đính kèm, lưu hội thoại 3 giờ." },
+  { icon: Bot, title: "AI chấm tự luận", desc: "AI đánh giá theo ý kiến thức, đưa gợi ý hướng dẫn chứ không công bố ngay đáp án. Giáo viên duyệt và sửa được." },
+  { icon: Sparkles, title: "Trợ lý Vật lí", desc: "Chatbot trả lời theo đúng học liệu đã duyệt, đọc được ảnh và tài liệu đính kèm, lưu hội thoại 3 giờ." },
   { icon: BarChart, title: "Theo dõi kết quả thật", desc: "Số câu làm, đúng ngay lần đầu, số lần dùng gợi ý — lấy từ dữ liệu thực, không có số liệu mẫu." },
   { icon: ShieldCheck, title: "Phân quyền & an toàn", desc: "Học sinh chỉ thấy dữ liệu của mình và nhóm mình; giáo viên quản lý toàn lớp theo đúng quyền." },
 ];
 
 const STEPS = [
-  { icon: Play, title: "Đăng nhập lớp học", desc: "Học sinh nhập username và mật khẩu được giáo viên cấp, chọn đúng lớp." },
-  { icon: Microscope, title: "Học & thực hành", desc: "Xem video, trả lời câu hỏi, làm thí nghiệm ảo và hoàn thành phiếu học tập." },
-  { icon: CheckCircle2, title: "Nhận phản hồi", desc: "AI gợi ý ngay, giáo viên chấm và nhận xét; kết quả hiện trong trang của em." },
+  { title: "Đăng nhập lớp học", desc: "Học sinh chọn lớp, chọn tên và nhập mật khẩu được giáo viên cấp." },
+  { title: "Học & thực hành", desc: "Xem video, trả lời câu hỏi, làm thí nghiệm ảo và hoàn thành phiếu học tập." },
+  { title: "Nhận phản hồi", desc: "AI gợi ý ngay, giáo viên chấm và nhận xét; kết quả hiện trong trang của em." },
 ];
 
 const STATS = [
   { icon: Atom, value: "5", unit: "chủ đề", label: "Kiến thức trọng tâm của chương" },
   { icon: Sigma, value: "14", unit: "mục", label: "Lý thuyết có câu hỏi kiểm tra" },
-  { icon: Timer, value: "11", unit: "hoạt động", label: "Học liệu số đã số hoá" },
+  { icon: FlaskConical, value: "11", unit: "hoạt động", label: "Học liệu số đã số hoá" },
   { icon: Users, value: "4–6", unit: "HS/nhóm", label: "Làm việc nhóm theo phiếu" },
 ];
 
-function SectionHeading({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?: string }) {
-  return (
-    <div className="max-w-2xl mb-12 reveal studio-underline">
-      <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-400 mb-3">{eyebrow}</p>
-      <h2 className="text-3xl md:text-5xl font-black tracking-tight leading-tight">{title}</h2>
-      {sub && <p className="text-sm md:text-base text-slate-400 mt-4 leading-relaxed">{sub}</p>}
-    </div>
-  );
-}
+/** Trang chủ công khai — shell sáng kiểu PHILOSOPHY-LAB: logo BK, hero đếm ngược, thẻ số liệu. */
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-slate-950 text-white relative overflow-x-hidden">
-      {/* NEN: orb mau chuyen cham, mua suong va hat trang tri nhe theo quy dao */}
-      <div className="pointer-events-none absolute inset-0 z-0" aria-hidden>
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(59,130,246,0.18),transparent_50%)]" />
-        <div className="studio-aura absolute -top-40 -left-32 w-[620px] h-[620px] bg-blue-600/25 rounded-full blur-[150px]" />
-        <div className="studio-aura studio-aura--slow studio-aura-delay absolute top-1/3 -right-40 w-[560px] h-[560px] bg-indigo-600/20 rounded-full blur-[150px]" />
-        <div className="studio-aura studio-aura--breathe absolute bottom-0 left-1/4 w-[520px] h-[520px] bg-cyan-500/12 rounded-full blur-[140px]" />
-      </div>
-
-      {/* THANH DIEU HUONG */}
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-slate-950/70 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-600/30">
-              <span className="text-white text-[10px] font-black tracking-tight">VL</span>
-            </div>
-            <div className="leading-none">
-              <span className="font-black tracking-wide text-base">KHÁM PHÁ VẬT LÝ</span>
-              <span className="block text-[9px] text-blue-400 font-semibold uppercase tracking-widest mt-1">Tương tác · Trực quan · AI</span>
-            </div>
-          </Link>
-
-          <nav className="hidden md:flex items-center gap-8 text-xs font-semibold text-slate-300">
-            <a href="#chu-de" className="hover:text-white transition-colors">Chủ đề</a>
-            <a href="#tin-nang" className="hover:text-white transition-colors">Tính năng</a>
-            <a href="#quy-trinh" className="hover:text-white transition-colors">Quy trình</a>
-            <a href="#thong-ke" className="hover:text-white transition-colors">Thống kê</a>
-          </nav>
-
-          <div className="flex items-center gap-2.5">
-            <Link href="/hoc-sinh" className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-slate-200 border border-white/15 hover:bg-white/10 transition-all">
-              Vào lớp học
-            </Link>
-            <Link href="/giao-vien" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/30 transition-all">
-              <LayoutDashboard className="w-3.5 h-3.5" /> Cổng giáo viên
-            </Link>
+    <div className="vl-shell" style={{ flexDirection: "column", height: "auto", minHeight: "100dvh", background: "var(--vl-bg)" }}>
+      <aside className="vl-side" style={{ width: "100%", flexDirection: "row", alignItems: "center", borderBottom: "1px solid var(--vl-border)", position: "sticky", top: 0, zIndex: 40 }}>
+        <div className="vl-side-top" style={{ borderBottom: "none", padding: "10px 14px" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG tĩnh trong public */}
+          <img className="vl-logo-bk" src="/branding/logo-bk.svg" alt="Đại học Bách khoa – Đại học Đà Nẵng" />
+          <div className="vl-logo-txt">
+            <span className="vl-brand-main">VẬT LÍ 11 · TỤ ĐIỆN</span>
+            <small>Cổng học tập lớp học đảo ngược</small>
           </div>
         </div>
-      </header>
+        <nav className="vl-nav" style={{ flexDirection: "row", padding: "4px 10px" }}>
+          <a className="vl-nav-link" href="#chu-de"><span className="vl-ico">◧</span><span className="vl-side-label">Chủ đề</span></a>
+          <a className="vl-nav-link" href="#tin-nang"><span className="vl-ico">◎</span><span className="vl-side-label">Tính năng</span></a>
+          <a className="vl-nav-link" href="#quy-trinh"><span className="vl-ico">✎</span><span className="vl-side-label">Quy trình</span></a>
+          <a className="vl-nav-link" href="#thong-ke"><span className="vl-ico">◔</span><span className="vl-side-label">Thống kê</span></a>
+        </nav>
+        <div className="vl-side-foot" style={{ borderTop: "none", display: "flex", gap: 8, alignItems: "center", padding: "10px 14px" }}>
+          <Link href="/hoc-sinh" className="vl-btn sm">Vào lớp học</Link>
+          <Link href="/giao-vien" className="vl-btn sm primary"><LayoutDashboard className="h-3.5 w-3.5" /> Cổng giáo viên</Link>
+        </div>
+      </aside>
 
-      <HomeReveal>
-      {/* HERO — 1 cot doc, day dan, thoang mat */}
-      <section className="relative z-10 max-w-6xl mx-auto px-5 md:px-8 pt-16 md:pt-24 pb-14 text-center">
-        <div className="studio-ring inline-flex items-center gap-2.5 glass rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-blue-300 mb-8 studio-hero-enter">
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500" />
-          </span>
-          Hệ thống dạy học Vật lý tương tác
-        </div>
-        <h1 className="text-5xl md:text-7xl font-black leading-[1.02] tracking-tight studio-hero-enter d1">
-          <span className="block">Khám phá Vật lý</span>
-          <span className="studio-gradient-text block mt-3 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-cyan-300 to-indigo-400">
-            bằng trải nghiệm
-          </span>
-        </h1>
-        <p className="text-slate-300 text-base md:text-lg leading-relaxed max-w-2xl mx-auto mt-7 studio-hero-enter d2">
-          Hệ thống dạy học Vật lý thế hệ mới: học qua mô phỏng 3D, trả lời câu hỏi tương tác,
-          được AI đồng hành chấm điểm — trực quan, sinh động và hiện đại.
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-3 mt-9 studio-hero-enter d3">
-          <Link href="/hoc-sinh" className="studio-shine studio-press group inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-600 text-white text-sm font-black shadow-xl shadow-blue-600/30 hover:shadow-2xl hover:shadow-blue-500/40 transition-all">
-            <GraduationCap className="w-5 h-5 studio-icon-shift" />
-            Vào lớp học
-            <ArrowRight className="w-4 h-4 studio-arrow-shift" />
-          </Link>
-          <Link href="/giao-vien" className="studio-press inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl glass text-white text-sm font-bold hover:bg-white/15 transition-all">
-            <LayoutDashboard className="w-5 h-5 studio-icon-shift" />
-            Cổng giáo viên
-          </Link>
-        </div>
-        <div className="studio-stagger grid grid-cols-3 gap-3 max-w-md mx-auto mt-10">
-          {[
-            { value: "5", label: "Chủ đề" },
-            { value: "14", label: "Mục lý thuyết" },
-            { value: "AI", label: "Trợ lý chấm" },
-          ].map((s) => (
-            <div key={s.label} className="glass rounded-2xl px-3 py-3">
-              <div className="text-2xl font-black text-white">{s.value}</div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mt-1">{s.label}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* BAN CHU DE — 4 o ngang */}
-      <div className="relative z-10 border-y border-white/10 bg-white/[0.02]">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 py-5 grid grid-cols-2 md:grid-cols-4 gap-4">
-          {TOPICS.map((t) => {
-            const Ico = t.icon;
-            return (
-              <a key={t.title} href="#chu-de" className="group flex items-center gap-3 glass rounded-2xl px-4 py-3 hover:bg-white/10 hover:-translate-y-0.5 transition-all">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500/20 to-indigo-500/20 border border-blue-400/20 flex items-center justify-center shrink-0">
-                  <Ico className="w-4 h-4 text-blue-300 studio-icon-shift" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-100 truncate group-hover:text-white transition-colors">{t.title}</p>
-                  <p className="text-[10px] text-slate-500 truncate">{t.desc}</p>
-                </div>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-blue-300 ml-auto shrink-0 transition-all group-hover:translate-x-0.5" />
-              </a>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* CHU DE — bang 4 o tu, khong duong net, chi chu + nüt */}
-      <section id="chu-de" className="relative z-10 max-w-5xl mx-auto px-5 md:px-8 pb-16">
-        <div className="studio-stagger grid grid-cols-2 md:grid-cols-4 gap-4">
-          {TOPICS.map((t) => {
-            const Ico = t.icon;
-            return (
-              <div key={t.title} className="glass rounded-3xl p-5 hover:-translate-y-1 hover:bg-white/10 transition-all duration-300">
-                <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-br from-blue-300 to-cyan-400 mb-3">{t.title}</div>
-                <p className="text-xs text-slate-400 leading-relaxed mb-4">{t.desc}</p>
-                <Link href="/hoc-sinh" className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-300 hover:text-white transition-colors">
-                  Học ngay <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* BAN
-...[truncated 5502 chars]
-      {/* TINH NANG — 3 cot ngang */}
-      <section id="tin-nang" className="relative z-10 border-y border-white/10 bg-white/[0.02]">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 py-20">
-          <SectionHeading eyebrow="Tính năng nổi bật" title="Một hệ thống, đầy đủ cho lớp học" sub="Mọi thứ học sinh và giáo viên cần được tích hợp trong cùng một nơi — từ lý thuyết đến chấm điểm." />
-          <div className="studio-stagger grid md:grid-cols-3 gap-5">
-            {FEATURES.map((f) => {
-              const Ico = f.icon;
-              return (
-                <div key={f.title} className="glass rounded-3xl p-6 hover:-translate-y-1 hover:shadow-2xl hover:shadow-blue-950/40 transition-all duration-300 group">
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500/20 to-indigo-500/20 border border-blue-400/20 flex items-center justify-center mb-5">
-                    <Ico className="w-6 h-6 text-blue-300 group-hover:text-cyan-300 transition-colors studio-icon-shift" />
-                  </div>
-                  <h3 className="text-base font-black text-white mb-2">{f.title}</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">{f.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* QUY TRINH — 3 buoc co duong noi */}
-      <section id="quy-trinh" className="relative z-10">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 py-20">
-          <SectionHeading eyebrow="Cách hoạt động" title="Ba bước, rõ ràng" sub="Quy trình đơn giản để giáo viên tổ chức và học sinh thực hiện." />
-          <div className="studio-stagger grid md:grid-cols-3 gap-5 relative">
-            <div className="hidden md:block absolute top-10 left-[16%] right-[16%] h-px bg-gradient-to-r from-blue-500/40 via-cyan-400/40 to-indigo-500/40" aria-hidden="true" />
-            {STEPS.map((s, i) => {
-              const Ico = s.icon;
-              return (
-                <div key={s.title} className="relative glass rounded-3xl p-6 text-center reveal" style={{ transitionDelay: `${i * 80}ms` }}>
-                  <div className="relative z-10 w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center mx-auto mb-5 shadow-lg shadow-blue-600/40">
-                    <Ico className="w-6 h-6 text-white" />
-                  </div>
-                  <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-blue-400 mb-2">Bước {i + 1}</span>
-                  <h3 className="text-sm font-black text-white mb-2">{s.title}</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">{s.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* THONG KE — 2x2 co icon */}
-      <section id="thong-ke" className="relative z-10 border-y border-white/10 bg-white/[0.02]">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 py-20">
-          <SectionHeading eyebrow="Tài liệu đã chuẩn bị" title="Đủ học liệu, sẵn sàng dạy" />
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {STATS.map((s) => {
-              const Ico = s.icon;
-              return (
-                <div key={s.label} className="glass rounded-3xl p-6 hover:-translate-y-1 transition-all duration-300">
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500/20 to-indigo-500/20 border border-blue-400/20 flex items-center justify-center mb-5">
-                    <Ico className="w-5 h-5 text-blue-300" />
-                  </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-4xl font-black text-white">{s.value}</span>
-                    <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">{s.unit}</span>
-                  </div>
-                  <p className="text-xs text-slate-400 mt-3 leading-relaxed">{s.label}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="relative z-10">
-        <div className="max-w-4xl mx-auto px-5 md:px-8 py-24 text-center">
-          <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,rgba(59,130,246,0.15),transparent_60%)]" aria-hidden="true" />
-          <div className="reveal">
-            <h2 className="text-3xl md:text-5xl font-black tracking-tight">Sẵn sàng bước vào lớp học?</h2>
-            <p className="text-sm md:text-base text-slate-300 max-w-xl mx-auto mt-5 leading-relaxed">
-              Tham gia ngay hôm nay để khám phá Vật lý theo cách mới — tương tác, trực quan và được AI hỗ trợ từng bước.
-            </p>
-            <div className="flex flex-wrap justify-center gap-3 mt-9">
-              <Link href="/hoc-sinh" className="shine inline-flex items-center gap-2 px-7 py-4 rounded-2xl bg-white text-slate-900 text-sm font-black hover:bg-slate-100 shadow-xl transition-all">
-                <GraduationCap className="w-4 h-4" /> Vào lớp học
-              </Link>
-              <Link href="/giao-vien" className="shine inline-flex items-center gap-2 px-7 py-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-black transition-all">
-                <LayoutDashboard className="w-4 h-4" /> Cổng giáo viên
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-      </HomeReveal>
-
-      {/* FOOTER — 4 cot */}
-      <footer className="relative z-10 border-t border-white/10 bg-slate-950/80">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 py-12">
-          <div className="grid md:grid-cols-4 gap-8">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
-                  <span className="text-white text-[9px] font-black tracking-tight">VL</span>
-                </div>
-                <div className="leading-none">
-                  <span className="font-black text-sm">KHÁM PHÁ VẬT LÝ</span>
-                  <span className="block text-[9px] text-blue-400 font-semibold uppercase tracking-widest mt-0.5">Tương tác · Trực quan · AI</span>
-                </div>
-              </div>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Nền tảng khám phá Vật lý theo mô hình lớp học đảo ngược với trợ lý AI và phòng thí nghiệm ảo.
+      <main className="vl-main" style={{ height: "auto", flex: "none", maxWidth: 1280, margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+        {/* HERO + đếm ngược */}
+        <section className="vl-panel" style={{ background: "linear-gradient(135deg, rgba(47,107,255,.09) 0%, rgba(124,58,237,.05) 55%, var(--vl-panel) 100%)" }}>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[var(--vl-accent)]">Hệ thống dạy học Vật lí tương tác</p>
+              <h1 className="mt-2 text-3xl font-black leading-tight tracking-tight text-[var(--vl-text)] md:text-5xl">
+                Khám phá Vật lí <span className="bg-gradient-to-r from-[var(--vl-accent)] to-[var(--vl-accent-2)] bg-clip-text text-transparent">bằng trải nghiệm</span>
+              </h1>
+              <p className="mt-4 max-w-2xl text-[15px] leading-7 text-[var(--vl-dim)]">
+                Học qua mô phỏng, trả lời câu hỏi tương tác, được AI đồng hành chấm điểm — trực quan, sinh động và hiện đại.
               </p>
-              <div className="flex items-center gap-3 pt-1">
-                <a href="#" aria-label="Email" className="w-9 h-9 rounded-lg glass flex items-center justify-center hover:bg-white/15 transition-all">
-                  <Mail className="w-4 h-4 text-slate-300" />
-                </a>
-                <a href="#" aria-label="GitHub" className="w-9 h-9 rounded-lg glass flex items-center justify-center hover:bg-white/15 transition-all">
-                  <Github className="w-4 h-4 text-slate-300" />
-                </a>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link href="/hoc-sinh" className="vl-btn primary lg"><GraduationCap className="h-5 w-5" /> Vào lớp học <ArrowRight className="h-4 w-4" /></Link>
+                <Link href="/giao-vien" className="vl-btn lg"><LayoutDashboard className="h-5 w-5" /> Cổng giáo viên</Link>
               </div>
             </div>
-            <div className="space-y-3">
-              <h4 className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Hệ thống</h4>
-              <ul className="space-y-2.5 text-xs text-slate-500">
-                <li><Link href="/hoc-sinh" className="hover:text-white transition-colors">Vào lớp học</Link></li>
-                <li><Link href="/giao-vien" className="hover:text-white transition-colors">Cổng giáo viên</Link></li>
-                <li><a href="#chu-de" className="hover:text-white transition-colors">Chủ đề học tập</a></li>
-                <li><a href="#thong-ke" className="hover:text-white transition-colors">Thống kê lớp</a></li>
-              </ul>
-            </div>
-            <div className="space-y-3">
-              <h4 className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Chủ đề</h4>
-              <ul className="space-y-2.5 text-xs text-slate-500">
-                <li><a href="#chu-de" className="hover:text-white transition-colors">Cấu tạo & nguyên lí</a></li>
-                <li><a href="#chu-de" className="hover:text-white transition-colors">Điện dung</a></li>
-                <li><a href="#chu-de" className="hover:text-white transition-colors">Năng lượng tụ điện</a></li>
-                <li><a href="#chu-de" className="hover:text-white transition-colors">Ứng dụng & củng cố</a></li>
-              </ul>
-            </div>
-            <div className="space-y-3">
-              <h4 className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Hỗ trợ</h4>
-              <ul className="space-y-2.5 text-xs text-slate-500">
-                <li><a href="#quy-trinh" className="hover:text-white transition-colors">Quy trình sử dụng</a></li>
-                <li><a href="#tin-nang" className="hover:text-white transition-colors">Tính năng nổi bật</a></li>
-                <li><a href="#chu-de" className="hover:text-white transition-colors">Trợ lý AI</a></li>
-              </ul>
+            <div className="vl-exam-cd" style={{ minWidth: 260 }}>
+              <ExamCountdown dateISO="2027-01-10T00:00:00+07:00" label="Mốc học kỳ 2 (tham khảo)" />
+              <p className="vl-sub-txt" style={{ marginTop: 8 }}>Giáo viên mở hạn nộp từng bài; học sinh theo dõi hạn ngay trong bài học.</p>
             </div>
           </div>
-          <div className="pt-7 border-t border-white/10 mt-8 flex flex-col md:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
-            <p>© 2026 Khám phá Vật lý — Lớp học đảo ngược</p>
-            <p>Tương tác · Trực quan · AI hỗ trợ</p>
+          <div className="vl-exam-hero-facts" style={{ marginTop: 14 }}>
+            <span className="vl-tag acc">Tụ điện · 14 mục nguồn</span>
+            <span className="vl-tag good">11 hoạt động số hoá</span>
+            <span className="vl-tag">Thí nghiệm ảo 6 mô phỏng</span>
+            <span className="vl-tag warn">AI chấm + duyệt bởi giáo viên</span>
           </div>
-        </div>
-      </footer>
-    </main>
+        </section>
+
+        {/* THẺ SỐ LIỆU */}
+        <section id="thong-ke" className="vl-grid vl-g4" style={{ marginBottom: 20 }}>
+          {STATS.map((stat) => {
+            const Icon = stat.icon;
+            return (
+              <div key={stat.label} className="vl-card vl-stat-card">
+                <h3>{stat.label}</h3>
+                <div className="flex items-baseline gap-2">
+                  <span className="vl-big">{stat.value}</span>
+                  <span className="vl-tag acc">{stat.unit}</span>
+                </div>
+                <div className="mt-3 text-[var(--vl-accent)]"><Icon className="h-5 w-5" /></div>
+              </div>
+            );
+          })}
+        </section>
+
+        {/* CHỦ ĐỀ */}
+        <section id="chu-de" className="vl-panel">
+          <h2>Chủ đề của chương Tụ điện</h2>
+          <div className="vl-grid vl-g2 mt-4">
+            {TOPICS.map((topic) => (
+              <div key={topic.title} className="vl-row-item" style={{ marginBottom: 0, alignItems: "flex-start" }}>
+                <div className="vl-num">◆</div>
+                <div className="vl-txt">
+                  <strong>{topic.title}</strong>
+                  <div className="vl-sub">{topic.desc}</div>
+                </div>
+                <Link href="/hoc-sinh" className="vl-btn xs primary">Học ngay</Link>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* TÍNH NĂNG */}
+        <section id="tin-nang" className="vl-panel">
+          <h2>Một hệ thống, đầy đủ cho lớp học</h2>
+          <p className="vl-sub-txt">Mọi thứ học sinh và giáo viên cần được tích hợp trong cùng một nơi — từ lý thuyết đến chấm điểm.</p>
+          <div className="vl-grid vl-g3 mt-4">
+            {FEATURES.map((feature) => {
+              const Icon = feature.icon;
+              return (
+                <div key={feature.title} className="vl-card" style={{ marginBottom: 0 }}>
+                  <div className="mb-3 text-[var(--vl-accent)]"><Icon className="h-6 w-6" /></div>
+                  <h3 style={{ textTransform: "none", letterSpacing: 0, fontSize: 15, color: "var(--vl-text)", fontWeight: 700 }}>{feature.title}</h3>
+                  <p className="mt-1 text-sm leading-6 text-[var(--vl-dim)]">{feature.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* QUY TRÌNH */}
+        <section id="quy-trinh" className="vl-panel">
+          <h2>Ba bước, rõ ràng</h2>
+          <div className="vl-grid vl-g3 mt-4">
+            {STEPS.map((step, index) => (
+              <div key={step.title} className="vl-card" style={{ marginBottom: 0 }}>
+                <span className="vl-tag acc">Bước {index + 1}</span>
+                <h3 style={{ textTransform: "none", letterSpacing: 0, fontSize: 16, color: "var(--vl-text)", fontWeight: 750, marginTop: 8 }}>{step.title}</h3>
+                <p className="mt-1 text-sm leading-6 text-[var(--vl-dim)]">{step.desc}</p>
+              </div>
+            ))}
+          </div>
+          <div className="vl-info-box mt-4">
+            <CheckCircle2 className="mr-1 inline h-4 w-4 text-[var(--vl-good)]" />
+            Khách chưa đăng nhập vẫn xem được bài học công khai; nộp bài và xem điểm cần tài khoản lớp.
+          </div>
+        </section>
+
+        {/* CTA */}
+        <section className="vl-panel" style={{ textAlign: "center", background: "var(--vl-soft-grad-55)" }}>
+          <h2 style={{ justifyContent: "center" }}>Sẵn sàng bước vào lớp học?</h2>
+          <p className="vl-sub-txt mx-auto max-w-xl">Tham gia ngay hôm nay để khám phá Vật lí theo cách mới — tương tác, trực quan và được AI hỗ trợ từng bước.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link href="/hoc-sinh" className="vl-btn primary lg"><GraduationCap className="h-5 w-5" /> Vào lớp học</Link>
+            <Link href="/giao-vien" className="vl-btn lg"><LayoutDashboard className="h-5 w-5" /> Cổng giáo viên</Link>
+          </div>
+        </section>
+
+        <footer className="pb-8 pt-4 text-center text-xs text-[var(--vl-dim-2)]">
+          © 2026 Vật lí 11 · Cổng học tập Tụ điện — Lớp học đảo ngược · Tương tác · Trực quan · AI hỗ trợ
+        </footer>
+      </main>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
@@ -2479,22 +2479,19 @@ const handleRubricFileUpload = async (file: File | null) => {
   const heatmapActivities = activities.map((act: any) => ({ id: act.id, title: act.title })).slice(0, 12);
 
   return (
-    <main className="min-h-screen flex overflow-x-hidden bg-slate-50">
+    <div className="vl-shell">
       {previewMode && <div className="fixed bottom-4 right-4 z-50 max-w-sm rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950 shadow-lg"><p>Đang xem dashboard tương tác với dữ liệu mẫu. Có thể mở tab, thu gọn, lọc và nhập thử; các thao tác ghi/AI sẽ không chạm dữ liệu thật.</p>{previewNotice && <p role="status" className="mt-2 border-t border-amber-200 pt-2 font-normal">{previewNotice}</p>}</div>}
       <TeacherSidebar
         activeTab={activeTab}
         navigateToTab={navigateToTab}
-        onOpenTrash={() => void openTrash()}
         counts={{ activities: activities.length, groups: groupAssignments.length, messages: 0, pendingQuestions: pendingQuestionCount, regrade: submissions.filter(s => s.ai_score === null || s.ai_score === -1).length, students: activeStudents.length }}
         previewMode={previewMode}
         onLogout={handleLogout}
-        mobileNavOpen={mobileNavOpen}
-        setMobileNavOpen={setMobileNavOpen}
         classSummary="Bảng điều khiển"
       />
 
       {/* CONTENT AREA CHÍNH */}
-      <div className="min-w-0 flex-1 p-4 pt-20 md:p-8 md:pt-20 lg:p-10 lg:pt-10 h-screen overflow-y-auto relative">
+      <div className="vl-main min-w-0 flex-1 relative" style={{ padding: "26px 30px 90px" }}>
         {!previewMode && dataLoadIssues.length > 0 && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-sm"><div><p className="font-bold">Chưa tải được đầy đủ dữ liệu lớp.</p><p className="mt-1 text-xs">Mục lỗi: {dataLoadIssues.join(", ")}. Danh sách trống lúc này có thể do kết nối hoặc quyền Supabase, không có nghĩa là dữ liệu đã bị xóa.</p></div><button type="button" onClick={() => void fetchData()} className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold hover:bg-amber-100"><RefreshCw className="h-4 w-4" />Tải lại dữ liệu</button></div>}
         {undoBanner && (
           <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-300 bg-slate-100 px-4 py-3 text-sm text-slate-800 shadow-sm">
@@ -3410,6 +3407,6 @@ clearRubricFileAndSave={() => void clearRubricFileAndSave()}
           </div>
         )}
       </div>
-    </main>
+    </div>
   );
 }

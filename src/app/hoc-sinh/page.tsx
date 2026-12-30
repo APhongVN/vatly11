@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -18,6 +18,7 @@ import StudentPortalPreview from "@/components/StudentPortalPreview";
 import { QUESTION_TOPICS } from "@/lib/student-questions.mjs";
 import { notify, confirmAction } from "@/lib/notify";
 import StudentLabTab from "@/components/student/StudentLabTab";
+import ThemeToggle from "@/components/phen/ThemeToggle";
 import StudentQuizzesTab from "@/components/student/StudentQuizzesTab";
 
 const attachmentHref = (value: string) => value.startsWith("http") || value.startsWith("blob:") ? value : `/api/files?bucket=${value.startsWith("chat/") || value.startsWith("submissions/") || value.startsWith("group-submissions/") || value.startsWith("group-rubrics/") ? "class-work" : "videos"}&path=${encodeURIComponent(value)}`;
@@ -209,7 +210,7 @@ export default function HocSinhPage() {
   if (!student) return <StudentPortalPreview />;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/20 to-indigo-50/20 flex flex-col relative">
+    <div className="vl-shell">
       {/* Modal xem trước tài liệu */}
       {previewUrl && (
         <div className="fixed inset-0 bg-black/85 z-50 flex flex-col items-center justify-center p-4 backdrop-blur-sm">
@@ -235,102 +236,42 @@ export default function HocSinhPage() {
       )}
 
       {/* HEADER ĐỒNG BỘ MÀU SLATE & BLUE */}
-      <header className="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 h-20 flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black shadow-md shadow-blue-500/25">
-                V11
-              </div>
-              <div>
-                <span className="text-slate-900 font-black text-lg block leading-none">VẬT LÍ</span>
-                <span className="text-[10px] text-blue-600 font-bold uppercase tracking-wider">Lớp học đảo ngược</span>
-              </div>
-            </Link>
-
-            {/* TAB ĐIỀU HƯỚNG CHÍNH */}
-            <div className="hidden lg:flex gap-1 bg-slate-100 p-1.5 rounded-2xl border border-slate-200/60 text-xs font-bold">
-              <button
-                onClick={() => setActiveTab('personal')} data-preview-navigation="true"
-                className={`px-4 py-2 rounded-xl transition-all ${
-                  activeTab === 'personal' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Bài cá nhân ({activities.length})
-              </button>
-              <button
-                onClick={() => setActiveTab('group')} data-preview-navigation="true"
-                className={`px-4 py-2 rounded-xl transition-all ${
-                  activeTab === 'group' ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Bài tập Nhóm ({groupActs.length})
-              </button>
-              <button
-                onClick={() => setActiveTab('lab')} data-preview-navigation="true"
-                className={`px-4 py-2 rounded-xl transition-all flex items-center gap-1.5 ${
-                  activeTab === 'lab' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Microscope className="w-3.5 h-3.5" /> Thí nghiệm ảo
-              </button>
-              <button
-                onClick={() => setActiveTab('quizzes')} data-preview-navigation="true"
-                className={`px-4 py-2 rounded-xl transition-all ${
-                  activeTab === 'quizzes' ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Trắc nghiệm ({quizzes.length})
-              </button>
-              <button
-                onClick={() => setActiveTab('results')} data-preview-navigation="true"
-                className={`px-4 py-2 rounded-xl transition-all ${
-                  activeTab === 'results' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Kết quả ({completedCount})
-              </button>
-              <button
-                onClick={() => setActiveTab('chat')} data-preview-navigation="true"
-                className={`px-4 py-2 rounded-xl transition-all ${
-                  activeTab === 'chat' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Hỏi đáp
-              </button>
-            </div>
-          </div>
-
-          {/* Profile Học sinh */}
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shadow-inner">
-                {getAvatar(student.full_name)}
-              </div>
-              <div className="hidden md:block text-right">
-                <span className="font-bold text-xs text-slate-900 block leading-tight">{student.full_name}</span>
-                <span className="text-[10px] text-slate-400 font-medium">Học sinh {student.class_name || "Chưa xếp lớp"}</span>
-              </div>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="text-rose-600 hover:bg-rose-50 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors"
-            >
-              <LogOut className="w-4 h-4"/> Thoát
-            </button>
+      {/* SIDEBAR PHEN-LAB + KHU VỰC NỘI DUNG */}
+      <aside className="vl-side" aria-label="Điều hướng học sinh">
+        <div className="vl-side-top">
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG tĩnh trong public */}
+          <img className="vl-logo-bk" src="/branding/logo-bk.svg" alt="Đại học Bách khoa – Đại học Đà Nẵng" />
+          <div className="vl-logo-txt">
+            <span className="vl-brand-main">CỔNG HỌC SINH</span>
+            <small>Vật lí 11 · Chuyên đề Tụ điện</small>
           </div>
         </div>
-
-        {/* Thanh điều hướng Mobile */}
-        <div className="flex lg:hidden overflow-x-auto px-4 py-2 gap-1.5 border-t bg-slate-50 text-xs font-bold whitespace-nowrap">
-          <button onClick={() => setActiveTab('personal')} data-preview-navigation="true" className={`px-3 py-1.5 rounded-lg ${activeTab === 'personal' ? 'bg-blue-600 text-white' : 'text-slate-600'}`}>Cá nhân</button>
-          <button onClick={() => setActiveTab('group')} data-preview-navigation="true" className={`px-3 py-1.5 rounded-lg ${activeTab === 'group' ? 'bg-orange-600 text-white' : 'text-slate-600'}`}>Nhóm</button>
-          <button onClick={() => setActiveTab('lab')} data-preview-navigation="true" className={`px-3 py-1.5 rounded-lg ${activeTab === 'lab' ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>Thí nghiệm ảo</button>
-          <button onClick={() => setActiveTab('quizzes')} data-preview-navigation="true" className={`px-3 py-1.5 rounded-lg ${activeTab === 'quizzes' ? 'bg-emerald-600 text-white' : 'text-slate-600'}`}>Trắc nghiệm</button>
-          <button onClick={() => setActiveTab('results')} data-preview-navigation="true" className={`px-3 py-1.5 rounded-lg ${activeTab === 'results' ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>Kết quả</button>
-          <button onClick={() => setActiveTab('chat')} data-preview-navigation="true" className={`px-3 py-1.5 rounded-lg ${activeTab === 'chat' ? 'bg-blue-600 text-white' : 'text-slate-600'}`}>Hỏi đáp</button>
+        <nav className="vl-nav">
+          <button type="button" onClick={() => setActiveTab('personal')} data-preview-navigation="true" className={'vl-nav-link' + (activeTab === 'personal' ? ' active' : '')}><span className="vl-ico">◧</span><span className="vl-side-label">Bài cá nhân</span><span className="vl-nav-badge">{activities.length}</span></button>
+          <button type="button" onClick={() => setActiveTab('group')} data-preview-navigation="true" className={'vl-nav-link' + (activeTab === 'group' ? ' active' : '')}><span className="vl-ico">☰</span><span className="vl-side-label">Bài tập nhóm</span><span className="vl-nav-badge">{groupActs.length}</span></button>
+          <button type="button" onClick={() => setActiveTab('lab')} data-preview-navigation="true" className={'vl-nav-link' + (activeTab === 'lab' ? ' active' : '')}><span className="vl-ico">⚗</span><span className="vl-side-label">Thí nghiệm ảo</span></button>
+          <button type="button" onClick={() => setActiveTab('quizzes')} data-preview-navigation="true" className={'vl-nav-link' + (activeTab === 'quizzes' ? ' active' : '')}><span className="vl-ico">◎</span><span className="vl-side-label">Trắc nghiệm</span><span className="vl-nav-badge">{quizzes.length}</span></button>
+          <button type="button" onClick={() => setActiveTab('results')} data-preview-navigation="true" className={'vl-nav-link' + (activeTab === 'results' ? ' active' : '')}><span className="vl-ico">◔</span><span className="vl-side-label">Kết quả</span><span className="vl-nav-badge">{completedCount}</span></button>
+          <button type="button" onClick={() => setActiveTab('chat')} data-preview-navigation="true" className={'vl-nav-link' + (activeTab === 'chat' ? ' active' : '')}><span className="vl-ico">💬</span><span className="vl-side-label">Hỏi đáp</span><span className="vl-nav-badge">{myQuestions.filter((q) => q.status === 'unanswered').length}</span></button>
+          <div className="vl-nav-sep" />
+          <Link href="/chapters" className="vl-nav-link"><span className="vl-ico">▤</span><span className="vl-side-label">Tổng quan chương</span></Link>
+        </nav>
+        <div className="vl-side-foot">
+          <div className="vl-side-tools">
+            <span className="flex-1 text-[11px] leading-tight"><b className="block">{student.full_name}</b><span className="text-[var(--vl-dim)]">Học sinh {student.class_name || 'Chưa xếp lớp'}</span></span>
+            <ThemeToggle />
+          </div>
+          <div className="vl-side-tools" style={{ marginBottom: 0 }}>
+            <button type="button" onClick={handleLogout} className="vl-side-tool-btn flex-1" style={{ color: 'var(--vl-bad)' }}><LogOut className="h-3.5 w-3.5" /> Thoát</button>
+          </div>
         </div>
-      </header>
+      </aside>
+      <div className="vl-main min-w-0 flex-1">
+      {/* THANH TAB NHANH (desktop) — sidebar đã đảm nhiệm điều hướng chính */}
+      <div className="border-b border-[var(--vl-border)] bg-[var(--vl-panel)] px-6 py-2 hidden lg:flex gap-2 text-xs font-bold">
+        <span className="text-[var(--vl-dim)]">Chuyên đề Tụ điện · Lớp học đảo ngược</span>
+      </div>
+
 
       {/* NỘI DUNG CHÍNH */}
       <div className="flex-1 max-w-7xl mx-auto w-full p-4 md:p-8 space-y-8">
@@ -754,6 +695,7 @@ export default function HocSinhPage() {
             </div>
         )}
       </div>
-    </main>
+      </div>
+    </div>
   );
 }

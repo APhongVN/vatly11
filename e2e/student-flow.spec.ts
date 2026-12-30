@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 
 /**
  * Smoke test 1: Đăng nhập học sinh → Nộp bài trắc nghiệm.
@@ -12,7 +12,7 @@ test.describe("Luồng học sinh", () => {
   test("trang đăng nhập hiển thị hai vai trò và chọn lớp cho học sinh", async ({ page }) => {
     await page.goto("/login");
 
-    await expect(page.getByRole("button", { name: "Giáo viên" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Giáo viên", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /Học sinh/ })).toBeVisible();
 
     await page.getByRole("button", { name: /Học sinh/ }).click();

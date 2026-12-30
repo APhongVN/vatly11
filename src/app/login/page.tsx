@@ -1,10 +1,12 @@
-"use client";
+﻿"use client";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { Lock, Mail, ArrowLeft, Sparkles, Users, Eye, EyeOff, CircleAlert, ArrowRight } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
+import ThemeToggle from "@/components/phen/ThemeToggle";
+import { AuthBrandPanel, SavedAccounts, saveAccountForQuickLogin } from "@/components/phen/AuthBits";
 
 type ClassStudent = { id: string; name: string; code?: string };
 type ClassGroup = { name: string; students: ClassStudent[] };
@@ -93,7 +95,7 @@ function LoginInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  // Mục 11: tải danh sách lớp + học sinh để chọn tên thay vì gõ tên đăng nhập.
+  // Tải danh sách lớp + học sinh để chọn tên thay vì gõ tên đăng nhập.
   useEffect(() => {
     let cancelled = false;
     const remembered = (() => {
@@ -111,6 +113,7 @@ function LoginInner() {
       .catch(() => { if (!cancelled) setClasses([]); })
       .finally(() => { if (!cancelled) setClassesLoading(false); });
     return () => { cancelled = true; };
+    // Chỉ tải danh sách lớp một lần khi đổi vai trò; thêm deps sẽ gọi API mỗi render.
      
   }, [role, classes.length]);
 
@@ -145,6 +148,8 @@ function LoginInner() {
         }
         localStorage.setItem("student_session", JSON.stringify(result.student));
         localStorage.setItem(REMEMBER_KEY, JSON.stringify({ role: "student", className: selectedClass, studentId: selectedStudentId }));
+        // Lưu tên vào gợi ý nhanh (chỉ tên hiển thị, không lưu mật khẩu/token).
+        saveAccountForQuickLogin(String(result.student?.full_name || selectedClass), String(result.student?.full_name || ""));
         if (result.mustChangePassword) {
           router.push("/doi-mat-khau");
           return;
@@ -160,6 +165,7 @@ function LoginInner() {
         await supabase.auth.signOut();
         throw new Error("Tài khoản chưa được cấp quyền giáo viên.");
       }
+      saveAccountForQuickLogin(email.trim(), String(profile.full_name || email.trim()));
       // Bắt buộc có session thật trước khi chuyển trang (tránh chuyển trang khi cookie chưa ghi).
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData?.session) throw new Error("Phiên đăng nhập chưa sẵn sàng. Vui lòng thử lại.");
@@ -174,7 +180,7 @@ function LoginInner() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Không thể đăng nhập. Vui lòng thử lại.";
       setError({
-        title: role === "teacher" ? "Chưa đăng nhập được" : "Chưa đăng nhập được",
+        title: "Chưa đăng nhập được",
         detail: message,
         hint: role === "teacher"
           ? "Chỉ tài khoản đã được cấp quyền giáo viên mới vào được cổng này."
@@ -186,140 +192,97 @@ function LoginInner() {
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/30">
-      <div className="bg-white p-8 md:p-10 rounded-3xl shadow-2xl border border-slate-100 w-full max-w-md relative">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-blue-600 mb-6 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" /> Về trang chủ
-        </Link>
+    <main className="vl-auth-wrap">
+      <ThemeToggle className="vl-auth-theme-btn" />
+      <div className="vl-auth-shell">
+        <AuthBrandPanel />
+        <section className="vl-auth-card" role="main">
+          <Link href="/" className="mb-4 inline-block text-xs font-semibold text-[var(--vl-dim)] hover:text-[var(--vl-accent)]">← Về trang chủ</Link>
+          <h1 className="vl-auth-title">Đăng nhập</h1>
+          <p className="vl-auth-sub">Chọn vai trò rồi nhập thông tin — giáo viên dùng email, học sinh chọn lớp và tên của mình.</p>
 
-        <div className="text-center mb-8">
-          <div className="w-14 h-14 bg-blue-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-lg shadow-blue-500/30">
-            <Sparkles className="w-7 h-7" />
+          <div className="mb-5 flex gap-1.5 rounded-2xl border border-[var(--vl-border)] bg-[var(--vl-panel-2)] p-1.5">
+            <button type="button" onClick={() => setRole("teacher")}
+              className={`flex-1 rounded-xl py-2.5 text-xs font-bold transition-all ${role === "teacher" ? "bg-[var(--vl-panel)] text-[var(--vl-accent)] shadow-sm" : "text-[var(--vl-dim)]"}`}>
+              Giáo viên
+            </button>
+            <button type="button" onClick={() => setRole("student")}
+              className={`flex-1 rounded-xl py-2.5 text-xs font-bold transition-all ${role === "student" ? "bg-[var(--vl-panel)] text-[var(--vl-accent)] shadow-sm" : "text-[var(--vl-dim)]"}`}>
+              Học sinh / Sinh viên
+            </button>
           </div>
-          <h1 className="text-2xl font-black text-slate-900">Cổng Học Tập Vật Lí</h1>
-          <p className="text-xs text-slate-500 mt-1">Lớp học đảo ngược - Chuyên đề Tụ điện</p>
-        </div>
 
-        {/* Switch Vai trò */}
-        <div className="flex gap-1.5 bg-slate-100 p-1.5 rounded-2xl mb-6">
-          <button
-            type="button"
-            onClick={() => setRole('teacher')}
-            className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all ${
-              role === 'teacher' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            Giáo viên
-          </button>
-          <button
-            type="button"
-            onClick={() => setRole('student')}
-            className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all ${
-              role === 'student' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            Học sinh / Sinh viên
-          </button>
-        </div>
-
-        {error && (
-          <div role="alert" className="feedback-modal-in mb-5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5">
-            <p className="flex items-center gap-2 text-sm font-bold text-rose-800">
-              <CircleAlert className="h-4 w-4 shrink-0" /> {error.title}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-rose-900">{error.detail}</p>
-            {error.hint && <p className="mt-1.5 border-t border-rose-200 pt-1.5 text-[11px] leading-5 text-rose-700">{error.hint}</p>}
-          </div>
-        )}
-
-        {role === 'teacher' ? (
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Email Giáo viên</label>
-              <div className="relative">
-                <Mail className="w-5 h-5 absolute left-3.5 top-3 text-slate-400" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="giaovien@vatly.com"
-                  className="w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-slate-50/50"
-                  required
-                />
-              </div>
+          {error && (
+            <div role="alert" className="vl-auth-form-error">
+              <p className="text-sm font-bold">{error.title}</p>
+              <p className="mt-1 text-xs leading-5">{error.detail}</p>
+              {error.hint && <p className="mt-1.5 border-t border-[var(--vl-border)] pt-1.5 text-[11px] leading-5">{error.hint}</p>}
             </div>
-            <div>
-              <label htmlFor="teacher-password" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Mật khẩu</label>
-              <div className="relative">
-                <Lock className="w-5 h-5 absolute left-3.5 top-3 text-slate-400" />
-                <input
-                  id="teacher-password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-11 pr-11 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-slate-50/50"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                  className="absolute right-3 top-2.5 rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                >
+          )}
+
+          {role === "teacher" ? (
+            <form onSubmit={handleLogin} noValidate autoComplete="on">
+              <SavedAccounts onPick={(username) => { setEmail(username); }} />
+              <label className="vl-auth-label" htmlFor="teacher-email">Email giáo viên</label>
+              <input id="teacher-email" className="vl-auth-input" type="email" value={email}
+                onChange={(event) => setEmail(event.target.value)} placeholder="giaovien@vatly.com"
+                autoComplete="username" required maxLength={200} />
+              <label className="vl-auth-label" htmlFor="teacher-password">Mật khẩu</label>
+              <div className="vl-auth-pw-row">
+                <input id="teacher-password" className="vl-auth-input" type={showPassword ? "text" : "password"}
+                  value={password} onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Nhập mật khẩu" autoComplete="current-password" required maxLength={200} />
+                <button type="button" className="vl-auth-eye" onClick={() => setShowPassword((value) => !value)}
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}>
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-            </div>
-            <button
-              type="submit"
-              disabled={loading || verifying}
-              className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white py-3.5 rounded-xl font-bold text-sm shadow-md shadow-blue-500/25 transition-all mt-2"
-            >
-              {verifying ? "Đang xác thực quyền giáo viên..." : loading ? "Đang xử lý..." : "Vào Bảng Điều Khiển Giáo Viên"}
-            </button>
-            {verifying && (
-              <div role="status" className="mt-3 flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs font-semibold text-blue-800">
-                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-blue-300 border-t-blue-700" />
-                Đã đăng nhập thành công — hệ thống đang kiểm tra quyền giáo viên và chuyển bạn vào lớp.
+              <button type="submit" disabled={loading || verifying} className="vl-btn primary vl-auth-submit">
+                {verifying ? "Đang xác thực quyền giáo viên..." : loading ? "Đang xử lý..." : "Vào Bảng Điều Khiển Giáo Viên"}
+              </button>
+              {verifying && (
+                <div role="status" className="vl-info-box mt-3 flex items-center gap-2 text-xs font-semibold">
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[var(--vl-accent)] border-t-transparent" />
+                  Đã đăng nhập thành công — hệ thống đang kiểm tra quyền giáo viên và chuyển bạn vào lớp.
+                </div>
+              )}
+            </form>
+          ) : (
+            <form onSubmit={handleLogin} noValidate>
+              <p className="text-sm text-[var(--vl-dim)]">Chọn lớp, chọn tên của em rồi nhập mật khẩu được cô cấp. Không cần gõ tên đăng nhập.</p>
+              <label className="vl-auth-label" htmlFor="student-class">Lớp của em</label>
+              <select id="student-class" className="vl-select" value={selectedClass} required
+                disabled={classesLoading}
+                onChange={(event) => { setSelectedClass(event.target.value); setSelectedStudentId(""); }}>
+                <option value="">{classesLoading ? "Đang tải danh sách lớp…" : "— Chọn lớp —"}</option>
+                {classes.map((group) => <option key={group.name} value={group.name}>{group.name} ({group.students.length} bạn)</option>)}
+              </select>
+              <label className="vl-auth-label" htmlFor="student-name">Tên của em</label>
+              <select id="student-name" className="vl-select" value={selectedStudentId} required
+                disabled={classesLoading || !selectedClass}
+                onChange={(event) => setSelectedStudentId(event.target.value)}>
+                <option value="">{!selectedClass ? "— Chọn lớp trước —" : studentsOfClass.length === 0 ? "Lớp này chưa có danh sách" : "— Chọn tên —"}</option>
+                {studentsOfClass.map((student) => <option key={student.id} value={student.id}>{student.code ? `${student.code} — ${student.name}` : student.name}</option>)}
+              </select>
+              {selectedStudent && <p className="mt-1.5 text-[11px] text-[var(--vl-dim)]">Đang chọn: <strong className="text-[var(--vl-text)]">{selectedStudent.name}</strong> · Lớp {selectedClass}</p>}
+              <label className="vl-auth-label" htmlFor="student-password">Mật khẩu</label>
+              <div className="vl-auth-pw-row">
+                <input id="student-password" className="vl-auth-input" type={showPassword ? "text" : "password"}
+                  value={password} onChange={(event) => setPassword(event.target.value)}
+                  placeholder="6 chữ số do cô cấp" autoComplete="current-password" required maxLength={200} />
+                <button type="button" className="vl-auth-eye" onClick={() => setShowPassword((value) => !value)}
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}>
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
-            )}
-          </form>
-        ) : (
-          <form onSubmit={handleLogin} className="space-y-4">
-            <p className="text-sm text-slate-600">Chọn lớp, chọn tên của em rồi nhập mật khẩu được cô cấp. Không cần gõ tên đăng nhập.</p>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Lớp của em</label>
-              <div className="relative"><Sparkles className="w-5 h-5 absolute left-3.5 top-3 text-slate-400" />
-                <select value={selectedClass} onChange={(event) => { setSelectedClass(event.target.value); setSelectedStudentId(""); }} disabled={classesLoading} className="w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl text-sm bg-white" required>
-                  <option value="">{classesLoading ? "Đang tải danh sách lớp…" : "— Chọn lớp —"}</option>
-                  {classes.map((group) => <option key={group.name} value={group.name}>{group.name} ({group.students.length} bạn)</option>)}
-                </select>
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Tên của em</label>
-              <div className="relative"><Users className="w-5 h-5 absolute left-3.5 top-3 text-slate-400" />
-                <select value={selectedStudentId} onChange={(event) => setSelectedStudentId(event.target.value)} disabled={classesLoading || !selectedClass} className="w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl text-sm bg-white disabled:bg-slate-100 disabled:text-slate-400" required>
-                  <option value="">{!selectedClass ? "— Chọn lớp trước —" : studentsOfClass.length === 0 ? "Lớp này chưa có danh sách" : "— Chọn tên —"}</option>
-                  {studentsOfClass.map((student) => <option key={student.id} value={student.id}>{student.code ? `${student.code} — ${student.name}` : student.name}</option>)}
-                </select>
-              </div>
-              {selectedStudent && <p className="mt-1.5 text-[11px] text-slate-500">Đang chọn: <strong className="text-slate-700">{selectedStudent.name}</strong> · Lớp {selectedClass}</p>}
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Mật khẩu</label>
-              <div className="relative"><Lock className="w-5 h-5 absolute left-3.5 top-3 text-slate-400" /><input id="student-password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="6 chữ số do cô cấp" className="w-full pl-11 pr-11 py-3 border border-slate-200 rounded-xl text-sm" required /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} className="absolute right-3 top-2.5 rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>
-              <p className="mt-1.5 text-[11px] text-slate-500">Mật khẩu tạm gồm 6 chữ số; lần đầu đăng nhập em sẽ đặt mật khẩu riêng.</p>
-            </div>
-            <button type="submit" disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-xl font-bold text-sm">{loading ? "Đang xác thực..." : "Đăng nhập học sinh"}</button>
-            <p className="text-[11px] text-slate-400 text-center">Lần đăng nhập sau, lớp và tên của em sẽ được chọn sẵn.</p>
-          </form>
-        )}
+              <p className="mt-1.5 text-[11px] text-[var(--vl-dim)]">Mật khẩu tạm gồm 6 chữ số; lần đầu đăng nhập em sẽ đặt mật khẩu riêng.</p>
+              <button type="submit" disabled={loading} className="vl-btn primary vl-auth-submit">
+                {loading ? "Đang xác thực..." : "Đăng nhập học sinh"}
+              </button>
+              <p className="mt-3 text-center text-[11px] text-[var(--vl-dim-2)]">Lần đăng nhập sau, lớp và tên của em sẽ được chọn sẵn.</p>
+            </form>
+          )}
+        </section>
       </div>
     </main>
   );
