@@ -4,6 +4,7 @@ import { authorizeApi } from "@/lib/api-security";
 import { GEMINI_MODELS } from "@/lib/gemini-config";
 import { logGeminiUsage } from "@/lib/gemini-usage";
 import { readBoundedRequestText } from "@/lib/read-bounded-request.mjs";
+import { GROUP_SUGGESTION_SYSTEM_INSTRUCTION } from "@/lib/ai-prompts";
 
 const MAX_REQUEST_BYTES = 10_000_000;
 
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
           model,
           contents: sourceContext,
           config: {
-            systemInstruction: "Bạn là chuyên gia thiết kế nhiệm vụ học tập nhóm môn Vật lí 11 chuyên đề Tụ điện. Từ tên bài tập, đề xuất một mô tả nhiệm vụ nhóm rõ ràng (3–5 câu, có sản phẩm cần nộp) và một ma trận điểm ngắn gọn theo điểm 10. Chỉ trả về JSON: {\"description\":\"...\",\"rubric\":\"...\"}.",
+            systemInstruction: GROUP_SUGGESTION_SYSTEM_INSTRUCTION,
             responseMimeType: "application/json",
             temperature: 0.4,
             maxOutputTokens: 1200,

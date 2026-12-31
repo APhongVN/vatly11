@@ -3,6 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import { authorizeApi } from "@/lib/api-security";
 import { GEMINI_MODELS } from "@/lib/gemini-config";
 import { logGeminiUsage } from "@/lib/gemini-usage";
+import { ANALYTICS_SYSTEM_INSTRUCTION } from "@/lib/ai-prompts";
 
 const MODELS = GEMINI_MODELS;
 
@@ -32,25 +33,7 @@ export async function POST(req: Request) {
       yeuDiem: s.ai_weaknesses,
     }));
 
-    const prompt = `
-BẠN LÀ CHUYÊN GIA SƯ PHẠM VẬT LÍ VÀ PHÂN TÍCH DỮ LIỆU GIÁO DỤC (EDTECH ANALYST).
-NHIỆM VỤ: Hãy phân tích tình hình học tập môn Vật lí 11 (Chuyên đề Tụ điện) dựa trên kết quả bài làm của lớp học dưới đây.
-
-DỮ LIỆU BÀI NỘP HỌC SINH:
-${JSON.stringify(sampleData, null, 2)}
-
-HÃY ĐÁNH GIÁ VÀ XUẤT RA BÁO CÁO TOÀN DIỆN BẰNG ĐỊNH DẠNG JSON DUY NHẤT (không bọc text ngoài):
-{
-  "summary": "<1 đoạn 3-4 câu nhận xét tổng quan về mức độ nắm bài của lớp, tỷ lệ bài làm đạt yêu cầu>",
-  "topWeaknesses": [
-    "<Sai sót/Lỗ hổng 1 hay gặp nhất (ví dụ: nhầm lẫn công thức năng lượng hoặc ghép nối tiếp)>",
-    "<Sai sót/Lỗ hổng 2 (ví dụ: quên đổi đơn vị uF, pF sang F)>",
-    "<Sai sót/Lỗ hổng 3 (ví dụ: giải thích hiện tượng phóng điện nạp điện chưa chuẩn)>"
-  ],
-  "flippedClassroomAdvice": "<Lời khuyên cụ thể cho Giáo viên trong tiết học trên lớp sắp tới: nên cho thảo luận câu hỏi nào, thí nghiệm biểu diễn gì để gỡ rối>",
-  "remedialAction": "<Kế hoạch hỗ trợ cho các bạn học sinh có điểm dưới 5 hoặc làm bài còn yếu>"
-}
-`;
+    const prompt = `Dữ liệu bài nộp học sinh (mẫu 30 bài mới nhất):\n${JSON.stringify(sampleData, null, 2)}`;
 
     let lastError: any = null;
     for (const model of MODELS) {
@@ -59,6 +42,7 @@ HÃY ĐÁNH GIÁ VÀ XUẤT RA BÁO CÁO TOÀN DIỆN BẰNG ĐỊNH DẠNG JSON
           model,
           contents: prompt,
           config: {
+            systemInstruction: ANALYTICS_SYSTEM_INSTRUCTION,
             temperature: 0.2,
             maxOutputTokens: 2000,
           },

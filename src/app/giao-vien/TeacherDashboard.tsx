@@ -1372,7 +1372,7 @@ const [importPreviewCodes, setImportPreviewCodes] = useState<string[]>([]);
       if (data.score !== undefined) {
         await supabase.from('group_submissions').update({
           ai_score: data.score,
-          ai_feedback: data.feedback,
+          ai_feedback: [data.feedback, Array.isArray(data.criteria) && data.criteria.length ? "\nTiêu chí: " + data.criteria.map((x: any) => `${x.name} ${x.earned}/${x.max}`).join("; ") : "", Array.isArray(data.error_tags) && data.error_tags.length ? " [Lỗi: " + data.error_tags.join(", ") + "]" : ""].filter(Boolean).join(""),
           ai_strengths: data.strengths,
           ai_weaknesses: data.weaknesses,
           ai_model_answer: data.model_answer,

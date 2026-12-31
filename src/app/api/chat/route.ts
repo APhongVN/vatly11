@@ -6,6 +6,7 @@ import { geminiKeyModelPlan } from "@/lib/gemini-config";
 import { coolDownGeminiKey, hasGeminiKey } from "@/lib/gemini-keys";
 import { logGeminiUsage } from "@/lib/gemini-usage";
 import { getChatActivityId, isStudentTaskAwaitingWork } from "@/lib/chat-context.mjs";
+import { CHAT_SYSTEM_INSTRUCTION } from "@/lib/ai-prompts";
 
 const MAX_MESSAGES = 12;
 const MAX_MESSAGE_CHARS = 1200;
@@ -15,7 +16,9 @@ const MAX_ATTACHMENT_BYTES = 6_000_000;
 const MAX_FILE_TEXT_CHARS = 30_000;
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
-const SYSTEM_INSTRUCTION = `Bạn là trợ lý học tập Vật lí 11, tập trung vào tụ điện. Trả lời bằng tiếng Việt, đúng vật lí, rõ ý và ngắn gọn: thường 2–5 câu. Nếu là bài tập, nêu công thức, thay số, đơn vị và kết quả; nếu học sinh đang làm nhiệm vụ chưa nộp, chỉ gợi ý từng bước, không cho đáp án hoàn chỉnh. Viết công thức bằng LaTeX trong $...$. Nếu thiếu dữ kiện hoặc không chắc, nói rõ điều cần bổ sung thay vì đoán. Nội dung chuẩn: C = ε₀εᵣS/d; Q = CU; W = 1/2 CU² = 1/2 QU = Q²/(2C). Khi tụ còn nối nguồn thì U do nguồn giữ ổn định; khi đã ngắt nguồn thì Q được giữ (bỏ qua rò điện). Không khẳng định học liệu chưa được cung cấp là nội dung đã có trên website.`;
+// Prompt chuẩn Vật lí 11 (xem src/lib/ai-prompts.ts). Giữ tên biến SYSTEM_INSTRUCTION
+// vì test/verify và ngữ cảnh nhiệm vụ ghép vào `${SYSTEM_INSTRUCTION}\n\n...`.
+const SYSTEM_INSTRUCTION = CHAT_SYSTEM_INSTRUCTION;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 function isRecord(value: unknown): value is Record<string, unknown> { return Boolean(value) && typeof value === "object" && !Array.isArray(value); }
@@ -52,7 +55,7 @@ function streamChatReply({
           const response = await ai.models.generateContentStream({
             model,
             contents,
-            config: { systemInstruction, temperature: 0.25, maxOutputTokens: 700 },
+            config: { systemInstruction, temperature: 0.3, maxOutputTokens: 900 },
           });
           let wroteAny = false;
           for await (const chunk of response) {
@@ -225,8 +228,8 @@ export async function POST(request: Request) {
           contents,
           config: {
             systemInstruction,
-            temperature: 0.25,
-            maxOutputTokens: 700,
+            temperature: 0.3,
+            maxOutputTokens: 900,
           },
         });
 

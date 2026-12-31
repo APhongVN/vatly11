@@ -3,6 +3,7 @@ import { authorizeApi } from "@/lib/api-security";
 import { readBoundedRequestText } from "@/lib/read-bounded-request.mjs";
 import { GoogleGenAI } from "@google/genai";
 import { GEMINI_MODELS } from "@/lib/gemini-config";
+import { QUESTION_ANSWER_SYSTEM_INSTRUCTION } from "@/lib/ai-prompts";
 
 const MAX_REQUEST_BYTES = 4_000;
 
@@ -28,13 +29,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Câu hỏi không hợp lệ." }, { status: 400 });
     }
     const topic = typeof body.topic === "string" ? body.topic : "";
-    const prompt = `Bạn là trợ lý sư phạm môn Vật lí 11 về chuyên đề Tụ điện. Hãy đề xuất một câu trả lời ngắn gọn (tối đa 400 ký tự) cho câu hỏi của học sinh dưới đây, dựa trên nội dung học liệu đã duyệt (cấu tạo, tích điện, phóng điện, điện dung, năng lượng, ứng dụng). Chỉ dùng kiến thức chắc chắn; nếu câu hỏi ngoài phạm vi hoặc chưa đủ cơ sở, hãy nói rõ cần giáo viên xem xét thay vì đưa thông tin không chắc chắn. Không trích dẫn tên học sinh.\n\nChủ đề: ${topic || "Tụ điện"}\nCâu hỏi: ${body.question}`;
+    const prompt = `Chủ đề: ${topic || "Tụ điện"}\nCâu hỏi của học sinh: ${body.question}`;
 
     const ai = new GoogleGenAI({ apiKey });
     let lastError: unknown = null;
     for (const model of GEMINI_MODELS) {
       try {
-        const result = await ai.models.generateContent({ model, contents: prompt });
+        const result = await ai.models.generateContent({ model, contents: prompt, config: { systemInstruction: QUESTION_ANSWER_SYSTEM_INSTRUCTION, temperature: 0.2, maxOutputTokens: 600 } });
         const text = result.text?.trim();
         if (text) return NextResponse.json({ suggestion: text, model, disclaimer: "Gợi ý của AI — giáo viên cần kiểm tra và chỉnh sửa trước khi gửi phản hồi chính thức." }, { headers: { "Cache-Control": "no-store, max-age=0" } });
       } catch (error) {
